@@ -13,6 +13,16 @@
     box-sizing: border-box;
 }
 
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
 body {
     margin: 0;
     background: var(--canvas);
@@ -1032,6 +1042,18 @@ select {
     font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.profile-account {
+    display: block;
+    padding: 9px 10px;
+    border-radius: 7px;
+    color: #555761;
+    font-size: 11px;
+}
+
+.profile-account:hover {
+    background: #f6f5fc;
 }
 
 .profile-logout {

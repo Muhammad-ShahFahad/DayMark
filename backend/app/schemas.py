@@ -3,6 +3,19 @@ from datetime import date, datetime
 from typing import Literal
 
 
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=20)
+
+
+class ChatResponse(BaseModel):
+    reply: str
+
+
 def _strip_name(value: object) -> object:
     return value.strip() if isinstance(value, str) else value
 

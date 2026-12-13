@@ -60,8 +60,6 @@ async function loadProfile() {
     const initial = user.full_name.trim().charAt(0).toUpperCase();
 
     document.querySelector("#user-name").textContent = user.full_name;
-    document.querySelector("#profile-name").textContent = user.full_name;
-    document.querySelector("#profile-email").textContent = user.email;
     document.querySelector("#user-initial").textContent = initial;
     document.querySelector("#menu-user-name").textContent = user.full_name;
 }

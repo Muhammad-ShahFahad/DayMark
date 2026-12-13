@@ -1,0 +1,83 @@
+.account-content {
+    display: grid;
+    width: min(760px, 100%);
+    gap: 18px;
+    margin: 0 auto;
+    padding: 34px 5%;
+}
+
+.account-intro h1 {
+    margin: 9px 0;
+    font-size: clamp(27px, 4vw, 38px);
+    letter-spacing: -1.5px;
+}
+
+.account-intro h1 span {
+    color: var(--accent);
+}
+
+.account-intro > p:last-child,
+.account-danger-zone p:last-child {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.account-panel {
+    padding: 24px;
+}
+
+.account-panel h2,
+.account-danger-zone h2 {
+    margin: 7px 0 0;
+    font-size: 17px;
+}
+
+.account-danger-zone {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 22px;
+    border: 1px solid #f0dedd;
+    border-radius: 15px;
+    background: #fffafa;
+    box-shadow: var(--shadow);
+}
+
+.account-danger-zone h2 {
+    margin-bottom: 8px;
+}
+
+.account-delete-button {
+    flex: 0 0 auto;
+    padding: 10px 14px;
+    border: 1px solid #e8c7c5;
+    border-radius: 8px;
+    background: white;
+    color: #a64b45;
+    font-size: 11px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.account-delete-button:hover {
+    background: #fff1f0;
+}
+
+.account-delete-button:disabled {
+    cursor: wait;
+    opacity: .65;
+}
+
+@media (max-width: 560px) {
+    .account-content {
+        padding: 22px 15px;
+    }
+
+    .account-danger-zone {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Account details — Daymark</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="account.css" />
+    <script src="config.js?v=2" defer></script>
+    <script src="profile-menu.js" defer></script>
+    <script src="account.js" defer></script>
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="app.html" aria-label="Daymark dashboard">
+                <span class="brand-mark" aria-hidden="true">d</span>
+                <span>daymark</span>
+            </a>
+            <p class="sidebar-label">YOUR SPACE</p>
+            <a class="nav-item" href="app.html"><span aria-hidden="true">▦</span> Dashboard</a>
+            <a class="nav-item" href="courses.html"><span aria-hidden="true">◫</span> Courses</a>
+            <a class="nav-item" href="performance.html"><span aria-hidden="true">↗</span> Performance</a>
+            <a class="nav-item active" href="account.html" aria-current="page">
+                <span aria-hidden="true">◉</span> Account
+            </a>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    Workspace
+                    <span class="breadcrumb-separator" aria-hidden="true">/</span>
+                    Account details
+                </div>
+                <div id="profile-menu" class="profile-menu">
+                    <button id="profile-menu-button" class="avatar profile-menu-button" type="button"
+                        aria-label="Open account menu" aria-controls="profile-dropdown" aria-expanded="false">
+                        <span id="user-initial">·</span>
+                    </button>
+                    <div id="profile-dropdown" class="profile-dropdown">
+                        <span id="menu-user-name" class="profile-dropdown-name">Student</span>
+                        <a class="profile-account" href="account.html" aria-current="page">Account details</a>
+                        <button class="profile-logout" type="button">Log out</button>
+                    </div>
+                </div>
+            </header>
+
+            <div class="account-content">
+                <section class="account-intro">
+                    <p class="eyebrow">YOUR ACCOUNT</p>
+                    <h1>Account <span>details.</span></h1>
+                    <p>Review the information associated with your Daymark account.</p>
+                </section>
+
+                <div id="page-message" class="page-message" role="status" aria-live="polite">
+                    Loading your account…
+                </div>
+
+                <section class="panel account-panel" aria-labelledby="account-details-heading">
+                    <p class="eyebrow">PERSONAL INFORMATION</p>
+                    <h2 id="account-details-heading">Your details</h2>
+                    <dl class="profile-details">
+                        <div>
+                            <dt>Name</dt>
+                            <dd id="account-name">—</dd>
+                        </div>
+                        <div>
+                            <dt>Email</dt>
+                            <dd id="account-email">—</dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section class="account-danger-zone" aria-labelledby="delete-account-heading">
+                    <div>
+                        <p class="eyebrow">PERMANENT ACTION</p>
+                        <h2 id="delete-account-heading">Delete your account</h2>
+                        <p>This permanently deletes your account, courses, assessment marks, and deadlines.</p>
+                    </div>
+                    <button id="delete-account-button" class="account-delete-button" type="button">
+                        Delete account
+                    </button>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <dialog id="delete-account-dialog" class="delete-dialog" aria-labelledby="delete-account-title"
+        aria-describedby="delete-account-description">
+        <div class="delete-dialog-content">
+            <span class="delete-dialog-icon" aria-hidden="true">!</span>
+            <p class="eyebrow">DELETE ACCOUNT</p>
+            <h2 id="delete-account-title">Permanently delete your account?</h2>
+            <p id="delete-account-description" class="delete-dialog-description">
+                Your account, courses, assessment marks, and deadlines will be permanently deleted.
+            </p>
+            <p class="delete-countdown">
+                This confirmation will close in
+                <strong><span id="account-delete-countdown">10</span>s</strong>
+            </p>
+            <div class="delete-dialog-actions">
+                <button id="cancel-account-delete" class="cancel-button" type="button">Cancel</button>
+                <button id="confirm-account-delete" class="confirm-delete-button" type="button">
+                    Delete account
+                </button>
+            </div>
+        </div>
+    </dialog>
+</body>
+
+</html>

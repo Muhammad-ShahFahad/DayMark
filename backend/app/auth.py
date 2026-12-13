@@ -5,19 +5,20 @@ import math
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from jwt import PyJWKClient
 from jwt.exceptions import InvalidTokenError, PyJWKClientConnectionError, PyJWKClientError
 from pydantic import EmailStr, TypeAdapter, ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.cache import invalidate_user_cache
 from app.config import settings
 from app.database import get_db
-from app.email_service import ensure_email_delivery_configured, send_verification_code
-from app.models import EmailVerification, User
 from app.dependencies import get_current_user
+from app.email_service import ensure_email_delivery_configured, send_verification_code
+from app.models import Deadline, EmailVerification, Subject, SubjectAssessment, User
 from app.schemas import (
     EmailResendRequest,
     EmailVerificationRequest,
@@ -354,6 +355,30 @@ def get_my_account(
     current_user: User = Depends(get_current_user),
 ):
     return current_user
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    subject_ids = select(Subject.id).where(Subject.user_id == current_user.id)
+    db.execute(
+        delete(SubjectAssessment).where(
+            SubjectAssessment.subject_id.in_(subject_ids),
+        ),
+    )
+    db.execute(delete(Subject).where(Subject.user_id == current_user.id))
+    db.execute(delete(Deadline).where(Deadline.owner_id == current_user.id))
+    db.execute(
+        delete(EmailVerification).where(
+            EmailVerification.user_id == current_user.id,
+        ),
+    )
+    db.delete(current_user)
+    db.commit()
+    invalidate_user_cache(current_user.id, "subjects", "performance")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def _issue_verification_code(

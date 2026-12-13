@@ -7,7 +7,7 @@
     <title>Performance — Daymark</title>
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="performance.css" />
-    <script src="config.js" defer></script>
+    <script src="config.js?v=2" defer></script>
     <script src="profile-menu.js" defer></script>
     <script src="performance.js" defer></script>
 </head>
@@ -50,6 +50,7 @@
 
                     <div id="profile-dropdown" class="profile-dropdown">
                         <span id="menu-user-name" class="profile-dropdown-name">Student</span>
+                        <a class="profile-account" href="account.html">Account details</a>
                         <button class="profile-logout" type="button">Log out</button>
                     </div>
                 </div>
@@ -115,8 +116,34 @@
                     <div id="subject-results" class="subject-results"></div>
                 </section>
             </div>
+            <button id="ai-chat-open" class="ai-chat-open" type="button" aria-controls="ai-chat-panel"
+                aria-expanded="false">
+                <span aria-hidden="true">✦</span> Chat with AI
+            </button>
         </main>
     </div>
-</body>
 
+    <section id="ai-chat-panel" class="ai-chat-panel" role="dialog" aria-modal="false"
+        aria-labelledby="ai-chat-heading" hidden>
+        <header class="ai-chat-header">
+            <div>
+                <p class="eyebrow">DAYMARK ASSISTANT</p>
+                <h2 id="ai-chat-heading">Study smarter</h2>
+            </div>
+            <button id="ai-chat-close" class="ai-chat-close" type="button" aria-label="Close AI chat">×</button>
+        </header>
+        <div id="ai-chat-messages" class="ai-chat-messages" role="log" aria-live="polite">
+            <p class="ai-chat-welcome">Hi! Ask about your courses, grades, study strategies, or performance.</p>
+        </div>
+        <form id="ai-chat-form" class="ai-chat-form">
+            <label class="sr-only" for="ai-chat-input">Message the AI assistant</label>
+            <textarea id="ai-chat-input" name="message" rows="2" maxlength="4000"
+                placeholder="Type your message…" required></textarea>
+            <button id="ai-chat-send" type="submit" aria-label="Send message">Send</button>
+        </form>
+        <p id="ai-chat-status" class="ai-chat-status" role="status" aria-live="polite">
+            Your courses, marks, and messages are sent to Groq to personalize replies. Avoid sharing sensitive details.
+        </p>
+    </section>
+</body>
 </html>

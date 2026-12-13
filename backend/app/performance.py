@@ -14,37 +14,18 @@ router = APIRouter(
 )
 
 
-@router.get("/summary", response_model=PerformanceSummary)
-def get_performance_summary(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    cache_key = user_cache_key("performance", current_user.id)
-    cached_summary = get_cached_json(cache_key)
-    if cached_summary is not None:
-        return PerformanceSummary.model_validate(cached_summary)
-
-    subjects = db.scalars(
-        select(Subject).where(Subject.user_id == current_user.id).order_by(Subject.name)
-    ).all()
-
+def calculate_performance_summary(
+    subjects: list[Subject],
+    assessments: list[SubjectAssessment],
+) -> PerformanceSummary:
     if not subjects:
-        summary = PerformanceSummary(
+        return PerformanceSummary(
             graded_assessment_count=0,
             overall_average_percentage=None,
             subjects=[],
         )
-        set_cached_json(cache_key, summary.model_dump(mode="json"))
-        return summary
 
     subject_ids = [subject.id for subject in subjects]
-
-    assessments = db.scalars(
-        select(SubjectAssessment)
-        .where(SubjectAssessment.subject_id.in_(subject_ids))
-        .order_by(SubjectAssessment.id)
-    ).all()
-
     assessments_by_subject: dict[int, list[SubjectAssessment]] = {
         subject_id: [] for subject_id in subject_ids
     }
@@ -68,7 +49,6 @@ def get_performance_summary(
         earned = sum(item.obtained_marks for item in graded)
 
         average = round((earned / graded_max) * 100, 2) if graded_max > 0 else None
-
         completion = (
             round((len(graded) / len(subject_assessments)) * 100, 2)
             if subject_assessments
@@ -112,10 +92,38 @@ def get_performance_summary(
         else None
     )
 
-    summary = PerformanceSummary(
+    return PerformanceSummary(
         graded_assessment_count=graded_count,
         overall_average_percentage=overall_average,
         subjects=result,
     )
+
+
+@router.get("/summary", response_model=PerformanceSummary)
+def get_performance_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    cache_key = user_cache_key("performance", current_user.id)
+    cached_summary = get_cached_json(cache_key)
+    if cached_summary is not None:
+        return PerformanceSummary.model_validate(cached_summary)
+
+    subjects = db.scalars(
+        select(Subject).where(Subject.user_id == current_user.id).order_by(Subject.name)
+    ).all()
+
+    subject_ids = [subject.id for subject in subjects]
+
+    assessments = (
+        db.scalars(
+            select(SubjectAssessment)
+            .where(SubjectAssessment.subject_id.in_(subject_ids))
+            .order_by(SubjectAssessment.id)
+        ).all()
+        if subject_ids
+        else []
+    )
+    summary = calculate_performance_summary(subjects, assessments)
     set_cached_json(cache_key, summary.model_dump(mode="json"))
     return summary
