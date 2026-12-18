@@ -481,7 +481,9 @@ def delete_my_account(
     )
     db.delete(current_user)
     db.commit()
-    invalidate_user_cache(current_user.id, "subjects", "performance")
+    invalidate_user_cache(
+        current_user.id, "subjects", "performance", "deadlines", "library"
+    )
     failed_files = remove_stored_files(storage_keys)
     if failed_files:
         raise HTTPException(

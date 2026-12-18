@@ -91,7 +91,7 @@ def create_subject(
     db.add_all(assessments)
     db.commit()
     db.refresh(subject)
-    invalidate_user_cache(current_user.id, "subjects", "performance")
+    invalidate_user_cache(current_user.id, "subjects", "performance", "library")
 
     saved_assessments = db.scalars(
         select(SubjectAssessment)
@@ -188,7 +188,7 @@ def record_assessment_score(
     assessment.obtained_marks = score_data.obtained_marks
     db.commit()
     db.refresh(assessment)
-    invalidate_user_cache(current_user.id, "subjects", "performance")
+    invalidate_user_cache(current_user.id, "subjects", "performance", "library")
 
     return assessment
 
@@ -224,6 +224,6 @@ def delete_subject(
                 "could not be deleted."
             ),
         )
-    invalidate_user_cache(current_user.id, "subjects", "performance")
+    invalidate_user_cache(current_user.id, "subjects", "performance", "library")
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

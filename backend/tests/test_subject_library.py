@@ -1,4 +1,5 @@
 import io
+from datetime import datetime, timezone
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,9 +11,10 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile
 
-from app import ai_chat, library
+from app import ai_chat, cache, embeddings, library
 from app.database import Base
 from tests.fake_storage import fake_storage
+from tests.fake_redis import FakeRedis
 from app.models import (
     ChatConversation,
     ChatMessage,
@@ -27,6 +29,10 @@ from app.schemas import ChatConversationCreate, PersistentChatRequest, SubjectDo
 
 class SubjectLibraryTests(unittest.TestCase):
     def setUp(self):
+        # Never call the real Gemini API, even if a key is set in .env.
+        gemini_patch = patch.object(embeddings.settings, "gemini_api_key", None)
+        gemini_patch.start()
+        self.addCleanup(gemini_patch.stop)
         self.temp_dir = tempfile.TemporaryDirectory()
         db_path = Path(self.temp_dir.name) / "library.db"
         self.engine = create_engine("sqlite:///" + str(db_path).replace("\\", "/"))
@@ -87,6 +93,48 @@ class SubjectLibraryTests(unittest.TestCase):
         self.assertNotIn(self.private_subject.id, by_id)
         other_subjects = library.list_library(self.db, self.other)
         self.assertEqual([subject.id for subject in other_subjects], [self.private_subject.id])
+
+    def test_library_summary_is_cached_until_a_write_clears_it(self):
+        with patch.object(cache, "redis_client", FakeRedis()) as redis:
+            first = library.list_library(self.db, self.owner)
+            self.assertIn(cache.user_cache_key("library", self.owner.id), redis.values)
+
+            # A change made behind the API is not seen: the summary is cached.
+            self.db.add(
+                SubjectDocument(
+                    subject_id=self.subject.id,
+                    owner_id=self.owner.id,
+                    title="Hidden",
+                    original_filename="hidden.txt",
+                    storage_key="hidden.txt",
+                    file_type="txt",
+                    content_type="text/plain",
+                    file_size=5,
+                    processing_status="ready",
+                    uploaded_at=datetime(2020, 1, 1, tzinfo=timezone.utc),
+                )
+            )
+            self.db.commit()
+            cached = library.list_library(self.db, self.owner)
+            self.assertEqual(
+                [item.model_dump() for item in cached],
+                [item.model_dump() for item in first],
+            )
+
+            # Uploading through the API clears the entry, so both documents show.
+            with fake_storage():
+                library.upload_documents(
+                    self.subject.id,
+                    [UploadFile(filename="Week 2.txt", file=io.BytesIO(b"Joins."))],
+                    "lecture_notes",
+                    None,
+                    self.db,
+                    self.owner,
+                )
+            self.assertNotIn(cache.user_cache_key("library", self.owner.id), redis.values)
+            summary = library.get_subject_library(self.subject.id, self.db, self.owner)
+            self.assertEqual(summary.document_count, 2)
+            self.assertEqual(summary.recent_material, "Week 2")
 
     def test_upload_extracts_text_and_delete_removes_file(self):
         with fake_storage() as stored:

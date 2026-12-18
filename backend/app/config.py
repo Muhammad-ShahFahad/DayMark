@@ -11,7 +11,9 @@ class Settings(BaseSettings):
     )
     access_token_expire_minutes: int = 30
     redis_url: str = "redis://localhost:6379/0"
-    cache_ttl_seconds: int = Field(default=60, gt=0)
+    # Every write clears the affected cache entries, so the TTL only bounds how
+    # long a missed invalidation (e.g. Redis down during a write) can persist.
+    cache_ttl_seconds: int = Field(default=1800, gt=0)
     rate_limit_enabled: bool = True
     # Number of proxies in front of the app that append to X-Forwarded-For.
     # The client IP is read that many entries from the right, because entries
@@ -26,6 +28,10 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-20b"
     ai_context_message_limit: int = Field(default=12, ge=2, le=40)
+    # Gemini embeddings power semantic search over uploaded documents. Without
+    # a key the assistant falls back to keyword matching.
+    gemini_api_key: str | None = None
+    gemini_embedding_model: str = "gemini-embedding-001"
     # Uploaded documents live in a private Supabase Storage bucket.
     supabase_url: str | None = None
     # Server-only key: a new "sb_secret_..." key or the legacy service_role key.

@@ -14,6 +14,9 @@
         rel="stylesheet" />
     <link rel="stylesheet" href="auth.css" />
     <script src="config.js?v=2"></script>
+    <link rel="preconnect" href="https://accounts.google.com" />
+    <!-- Load Google's sign-in library right away, in parallel with the page. -->
+    <script id="google-identity-script" src="https://accounts.google.com/gsi/client" async></script>
     <script src="google-auth.js" defer></script>
     <script src="signup.js" defer></script>
 </head>
@@ -86,9 +89,9 @@
                 Already have an account? <a href="login.html">Log in</a>
             </p>
 
-            <div id="google-auth" class="google-auth" hidden>
+            <div id="google-auth" class="google-auth">
                 <div class="auth-divider"><span>or</span></div>
-                <div id="google-signin-button"></div>
+                <div id="google-signin-button" class="is-loading" aria-busy="true"></div>
             </div>
 
             <p class="privacy-note">

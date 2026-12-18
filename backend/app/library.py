@@ -25,7 +25,13 @@ from sqlalchemy import case, func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app import storage
+from app import embeddings, storage
+from app.cache import (
+    get_cached_json,
+    invalidate_user_cache,
+    set_cached_json,
+    user_cache_key,
+)
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
@@ -260,6 +266,38 @@ def split_text_into_chunks(text: str) -> list[str]:
     return chunks
 
 
+def embed_chunks(chunks: list[str], title: str) -> list[list[float]] | None:
+    """Embed a document's chunks, or return None to store them unembedded.
+
+    A failure here must not fail the upload: chunks without an embedding are
+    embedded later, the first time the assistant searches their subject.
+    """
+    if not chunks or not embeddings.is_configured():
+        return None
+    try:
+        return embeddings.embed_texts(chunks, embeddings.DOCUMENT_TASK, title)
+    except embeddings.EmbeddingError:
+        logger.exception("Could not embed document %r; it will be embedded later.", title)
+        return None
+
+
+def cached_library_summaries(
+    db: Session,
+    owner_id: int,
+) -> list[SubjectLibrarySummary]:
+    """The library overview, read on every dashboard load, served from Redis.
+
+    Every write that changes it (documents, subjects, scores) clears the entry.
+    """
+    cache_key = user_cache_key("library", owner_id)
+    cached = get_cached_json(cache_key)
+    if cached is not None:
+        return [SubjectLibrarySummary.model_validate(item) for item in cached]
+    summaries = subject_library_summaries(db, owner_id)
+    set_cached_json(cache_key, [summary.model_dump(mode="json") for summary in summaries])
+    return summaries
+
+
 def subject_library_summaries(
     db: Session,
     owner_id: int,
@@ -346,7 +384,7 @@ def list_library(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return subject_library_summaries(db, current_user.id)
+    return cached_library_summaries(db, current_user.id)
 
 
 @router.get("/{subject_id}", response_model=SubjectLibrarySummary)
@@ -358,7 +396,7 @@ def get_subject_library(
     get_owned_subject(db, subject_id, current_user.id)
     return next(
         summary
-        for summary in subject_library_summaries(db, current_user.id)
+        for summary in cached_library_summaries(db, current_user.id)
         if summary.id == subject_id
     )
 
@@ -488,10 +526,12 @@ def upload_documents(
                         storage_key,
                     )
 
+            title = Path(filename).stem[:200] or "Untitled document"
+            vectors = embed_chunks(chunks, title)
             document = SubjectDocument(
                 subject_id=subject.id,
                 owner_id=current_user.id,
-                title=Path(filename).stem[:200] or "Untitled document",
+                title=title,
                 original_filename=filename,
                 storage_key=storage_key,
                 file_type=file_type,
@@ -511,11 +551,13 @@ def upload_documents(
                     owner_id=current_user.id,
                     chunk_index=index,
                     content=chunk,
+                    embedding=vectors[index] if vectors else None,
                 )
                 for index, chunk in enumerate(chunks)
             )
             documents.append(document)
         db.commit()
+        invalidate_user_cache(current_user.id, "library")
     except storage.StorageError as exc:
         db.rollback()
         remove_stored_files(stored_keys)
@@ -569,6 +611,7 @@ def update_document(
         setattr(document, field, value)
     document.updated_at = datetime.now(timezone.utc)
     db.commit()
+    invalidate_user_cache(current_user.id, "library")
     db.refresh(document)
     return document
 
@@ -644,6 +687,7 @@ def delete_document(
     )
     db.delete(document)
     db.commit()
+    invalidate_user_cache(current_user.id, "library")
     failed_files = remove_stored_files([storage_key])
     if failed_files:
         raise HTTPException(

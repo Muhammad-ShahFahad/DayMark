@@ -15,9 +15,11 @@ from sqlalchemy import (
     func,
     Column,
 )
+from pgvector.sqlalchemy import Vector
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.embeddings import EMBEDDING_DIMENSIONS
 
 
 class User(Base):
@@ -217,6 +219,11 @@ class SubjectDocumentChunk(Base):
     )
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # Gemini embedding of `content`; NULL until it has been embedded.
+    embedding: Mapped[list[float] | None] = mapped_column(
+        Vector(EMBEDDING_DIMENSIONS),
+        nullable=True,
+    )
 
 
 class ChatConversation(Base):
