@@ -5,7 +5,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.config import settings
 from app.database import Base
-import app.models  # Loads User, Deadline, Subject, and SubjectAssessment
+import app.models  # Loads all database models into Alembic metadata.
 
 config = context.config
 

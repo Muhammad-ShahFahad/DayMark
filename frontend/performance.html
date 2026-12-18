@@ -16,23 +16,22 @@
     <div class="app-shell">
         <aside class="sidebar">
             <a class="brand" href="app.html" aria-label="Daymark dashboard">
-                <span class="brand-mark">d</span>
+                <span class="brand-mark" aria-hidden="true">d</span>
                 <span>daymark</span>
             </a>
-
             <p class="sidebar-label">YOUR SPACE</p>
-            <a class="nav-item" href="app.html"><span>▦</span> Dashboard</a>
-            <a class="nav-item" href="courses.html"><span>◫</span> Courses</a>
-            <a class="nav-item active" href="performance.html" aria-current="page">
-                <span>↗</span> Performance
-            </a>
-
-            <div class="sidebar-bottom">
-                <div class="sidebar-note">
-                    Small steps add up.<br />
-                    <strong>Keep going.</strong>
-                </div>
-            </div>
+            <a class="nav-item" href="app.html"><span aria-hidden="true">▦</span> Dashboard</a>
+            <a class="nav-item" href="courses.html"><span aria-hidden="true">◫</span> My Courses</a>
+            <a class="nav-item" href="library.html"><span aria-hidden="true">▤</span> My Library</a>
+            <a class="nav-item" href="assignments.html"><span aria-hidden="true">□</span> Assignments</a>
+            <a class="nav-item" href="examinations.html"><span aria-hidden="true">◇</span> Examinations</a>
+            <a class="nav-item" href="calendar.html"><span aria-hidden="true">▣</span> Calendar</a>
+            <a class="nav-item" href="assistant.html"><span aria-hidden="true">✦</span> AI Study Assistant</a>
+            <a class="nav-item" href="chat-history.html"><span aria-hidden="true">◌</span> Chat History</a>
+            <a class="nav-item" href="study-plans.html"><span aria-hidden="true">☰</span> Study Plans</a>
+            <a class="nav-item active" href="performance.html" aria-current="page"><span aria-hidden="true">↗</span> Performance Analytics</a>
+            <a class="nav-item" href="notifications.html"><span aria-hidden="true">•</span> Notifications</a>
+            <a class="nav-item" href="account.html"><span aria-hidden="true">◉</span> Account</a>
         </aside>
 
         <main class="main-content">
@@ -116,34 +115,10 @@
                     <div id="subject-results" class="subject-results"></div>
                 </section>
             </div>
-            <button id="ai-chat-open" class="ai-chat-open" type="button" aria-controls="ai-chat-panel"
-                aria-expanded="false">
-                <span aria-hidden="true">✦</span> Chat with AI
-            </button>
+            <a class="ai-chat-open" href="assistant.html">
+                Chat with AI
+            </a>
         </main>
     </div>
-
-    <section id="ai-chat-panel" class="ai-chat-panel" role="dialog" aria-modal="false"
-        aria-labelledby="ai-chat-heading" hidden>
-        <header class="ai-chat-header">
-            <div>
-                <p class="eyebrow">DAYMARK ASSISTANT</p>
-                <h2 id="ai-chat-heading">Study smarter</h2>
-            </div>
-            <button id="ai-chat-close" class="ai-chat-close" type="button" aria-label="Close AI chat">×</button>
-        </header>
-        <div id="ai-chat-messages" class="ai-chat-messages" role="log" aria-live="polite">
-            <p class="ai-chat-welcome">Hi! Ask about your courses, grades, study strategies, or performance.</p>
-        </div>
-        <form id="ai-chat-form" class="ai-chat-form">
-            <label class="sr-only" for="ai-chat-input">Message the AI assistant</label>
-            <textarea id="ai-chat-input" name="message" rows="2" maxlength="4000"
-                placeholder="Type your message…" required></textarea>
-            <button id="ai-chat-send" type="submit" aria-label="Send message">Send</button>
-        </form>
-        <p id="ai-chat-status" class="ai-chat-status" role="status" aria-live="polite">
-            Your courses, marks, and messages are sent to Groq to personalize replies. Avoid sharing sensitive details.
-        </p>
-    </section>
 </body>
 </html>

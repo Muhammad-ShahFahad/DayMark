@@ -1,0 +1,342 @@
+.work-page {
+    width: min(1050px, 100%);
+    margin: 0 auto;
+    padding: 34px 5%;
+}
+
+.work-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.work-heading h1 {
+    margin: 7px 0 0;
+    font-size: clamp(27px, 4vw, 38px);
+    letter-spacing: -1.5px;
+}
+
+.work-heading p:last-child {
+    margin: 7px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.work-count {
+    min-width: 72px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 10px;
+    text-align: center;
+}
+
+.work-panel {
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: white;
+    box-shadow: var(--shadow);
+}
+
+.work-list {
+    display: grid;
+}
+
+.work-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 16px 18px;
+    border-bottom: 1px solid #f0f0f3;
+}
+
+.work-item:last-child {
+    border-bottom: 0;
+}
+
+.work-item strong {
+    font-size: 12px;
+}
+
+.work-item-meta {
+    display: block;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.work-status {
+    align-self: start;
+    padding: 5px 8px;
+    border-radius: 7px;
+    background: #f4f3fa;
+    color: #66627f;
+    font-size: 9px;
+    white-space: nowrap;
+}
+
+.work-status.overdue {
+    background: #fff0ed;
+    color: #a9564f;
+}
+
+.work-status.done {
+    background: #edf6f0;
+    color: #58856a;
+}
+
+.work-empty {
+    padding: 28px 18px;
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+}
+
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-top: 1px solid #efeff2;
+}
+
+.calendar-weekday,
+.calendar-day {
+    min-height: 86px;
+    padding: 9px;
+    border-right: 1px solid #f0f0f3;
+    border-bottom: 1px solid #f0f0f3;
+}
+
+.calendar-weekday {
+    min-height: 32px;
+    color: var(--soft-muted);
+    font-size: 9px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.calendar-day:nth-child(7n),
+.calendar-weekday:nth-child(7n) {
+    border-right: 0;
+}
+
+.calendar-day-number {
+    color: #777982;
+    font-size: 10px;
+}
+
+.calendar-marker {
+    display: block;
+    overflow: hidden;
+    margin-top: 5px;
+    padding: 4px 5px;
+    border-radius: 5px;
+    background: #eeedf8;
+    color: #514d9d;
+    font-size: 8px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.calendar-marker.exam {
+    background: #fff0ed;
+    color: #a9564f;
+}
+
+.work-message {
+    min-height: 15px;
+    margin: 0 0 10px;
+    color: #7772bc;
+    font-size: 11px;
+}
+
+.work-message.error {
+    color: #a8524e;
+}
+
+.work-add-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: white;
+    box-shadow: var(--shadow);
+}
+
+.work-add-form .field {
+    flex: 1 1 110px;
+    min-width: 0;
+}
+
+.work-add-form .field:first-child {
+    flex: 2 1 200px;
+}
+
+.work-add-form .add-deadline-button {
+    flex: 0 0 auto;
+    justify-content: center;
+}
+
+.work-filter {
+    display: inline-flex;
+    gap: 4px;
+    margin-bottom: 12px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: white;
+}
+
+.work-filter button,
+.calendar-controls button {
+    min-height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #656872;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.work-filter button:hover,
+.calendar-controls button:hover {
+    background: #f4f3fa;
+}
+
+.work-filter button.active {
+    background: #eeedf8;
+    color: #514d9d;
+}
+
+.work-item-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.work-item-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.work-item-actions button {
+    min-height: 28px;
+    padding: 0 9px;
+    border: 1px solid #e6e6eb;
+    border-radius: 7px;
+    background: white;
+    color: #514d9d;
+    font: inherit;
+    font-size: 9px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.work-item-actions button:hover {
+    background: #f7f6fd;
+}
+
+.work-item-actions button.danger {
+    color: #a8524e;
+}
+
+.work-item-actions button.danger:hover {
+    border-color: #f0d6d2;
+    background: #fff5f3;
+}
+
+.work-item.completed strong {
+    color: var(--muted);
+    text-decoration: line-through;
+}
+
+.calendar-controls {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: auto;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: white;
+}
+
+.calendar-controls button[aria-label$="month"]:not([aria-label="Current month"]) {
+    min-width: 32px;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.calendar-day.outside {
+    background: #fafafb;
+}
+
+.calendar-day.today {
+    background: #f7f6fd;
+}
+
+.calendar-day.today .calendar-day-number {
+    display: inline-grid;
+    width: 20px;
+    height: 20px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--accent);
+    color: white;
+    font-weight: 700;
+}
+
+.calendar-marker.quiz {
+    background: #fff6e5;
+    color: #94681c;
+}
+
+.calendar-marker.completed {
+    opacity: .55;
+    text-decoration: line-through;
+}
+
+@media (max-width: 700px) {
+    .work-page {
+        padding: 22px 15px;
+    }
+
+    .work-heading {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .work-add-form .add-deadline-button {
+        flex: 1 1 100%;
+    }
+
+    .work-item {
+        grid-template-columns: 1fr;
+    }
+
+    .work-item-side {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .calendar-grid {
+        grid-template-columns: repeat(7, minmax(44px, 1fr));
+        overflow-x: auto;
+    }
+
+    .calendar-weekday,
+    .calendar-day {
+        min-width: 44px;
+        padding: 6px 4px;
+    }
+}

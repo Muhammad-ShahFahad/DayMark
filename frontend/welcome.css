@@ -12,7 +12,6 @@
 body {
     min-height: 100vh;
     margin: 0;
-    overflow-x: hidden;
     background: var(--canvas);
     color: var(--ink);
     font-family: "Manrope", "DM Sans", Arial, sans-serif;
@@ -20,37 +19,10 @@ body {
 }
 
 .welcome-screen {
-    position: relative;
     display: grid;
     min-height: 100vh;
     min-height: 100svh;
-    overflow: hidden;
     place-items: center;
-    isolation: isolate;
-}
-
-.ambient {
-    position: absolute;
-    z-index: -1;
-    width: min(70vw, 680px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    filter: blur(70px);
-    opacity: 0;
-    animation: ambient-in 1.4s ease-out forwards, ambient-breathe 5s ease-in-out 1.4s infinite alternate;
-}
-
-.ambient-one {
-    top: -34%;
-    left: -18%;
-    background: rgba(205, 198, 255, 0.48);
-}
-
-.ambient-two {
-    right: -22%;
-    bottom: -44%;
-    background: rgba(255, 218, 190, 0.4);
-    animation-delay: 0.2s, 1.6s;
 }
 
 .welcome-content {
@@ -60,122 +32,50 @@ body {
     text-align: center;
 }
 
-.welcome-orb {
-    position: relative;
-    display: grid;
-    width: 106px;
-    height: 106px;
-    margin-bottom: 31px;
-    place-items: center;
-    opacity: 0;
-    animation: orb-appear 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 150ms forwards;
-}
-
-.orb-core {
-    width: 54px;
-    height: 54px;
-    border-radius: 50%;
-    background:
-        radial-gradient(circle at 32% 27%, #fff 0 5%, transparent 31%),
-        linear-gradient(145deg, #b4b0f4, #847cdd 58%, #e2b9cf);
-    box-shadow:
-        inset -7px -8px 15px rgba(77, 65, 160, 0.16),
-        0 12px 34px rgba(121, 111, 209, 0.25);
-    animation: core-float 3.2s ease-in-out infinite alternate;
-}
-
-.orb-ring {
-    position: absolute;
-    inset: 4px;
-    border: 1px solid rgba(130, 125, 224, 0.25);
-    border-radius: 50%;
-}
-
-.ring-one {
-    transform: rotateX(65deg) rotate(-24deg);
-    animation: ring-turn 8s linear infinite;
-}
-
-.ring-two {
-    inset: 12px -3px;
-    transform: rotateX(65deg) rotate(42deg);
-    border-color: rgba(222, 174, 151, 0.32);
-    animation: ring-turn-reverse 11s linear infinite;
-}
-
 .brand {
-    margin: 0 0 12px;
-    color: #9898a5;
-    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 28px;
+    color: var(--ink);
+    font-size: 16px;
     font-weight: 700;
-    letter-spacing: 0.18em;
-    opacity: 0;
-    animation: rise-in 650ms ease-out 350ms forwards;
+    letter-spacing: -0.5px;
+}
+
+.brand-mark {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border-radius: 9px 9px 9px 3px;
+    background: var(--violet);
+    color: white;
+    font-size: 21px;
+    line-height: 1;
 }
 
 h1 {
-    display: flex;
     margin: 0;
-    color: #292a38;
-    font-size: clamp(44px, 9vw, 72px);
+    font-size: clamp(38px, 8vw, 54px);
     font-weight: 600;
-    letter-spacing: -0.075em;
-    line-height: 1.05;
-}
-
-h1 span {
-    display: inline-block;
-    opacity: 0;
-    transform: translateY(22px) scale(0.97);
-    animation: letter-in 650ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-}
-
-h1 span:nth-child(1) {
-    animation-delay: 420ms;
-}
-
-h1 span:nth-child(2) {
-    animation-delay: 470ms;
-}
-
-h1 span:nth-child(3) {
-    animation-delay: 520ms;
-}
-
-h1 span:nth-child(4) {
-    animation-delay: 570ms;
-}
-
-h1 span:nth-child(5) {
-    animation-delay: 620ms;
-}
-
-h1 span:nth-child(6) {
-    animation-delay: 670ms;
-}
-
-h1 span:nth-child(7) {
-    animation-delay: 720ms;
+    letter-spacing: -0.06em;
 }
 
 .welcome-subtitle {
-    margin: 16px 0 0;
+    margin: 12px 0 0;
     color: #858694;
     font-family: "DM Sans", Arial, sans-serif;
     font-size: 13px;
-    opacity: 0;
-    animation: rise-in 700ms ease-out 850ms forwards;
 }
 
 .loading-track {
     width: 100px;
     height: 3px;
     overflow: hidden;
-    margin-top: 33px;
+    margin-top: 26px;
     border-radius: 999px;
     background: rgba(130, 125, 224, 0.13);
-    opacity: 0;
-    animation: fade-in 500ms ease-out 1s forwards;
 }
 
 .loading-track span {
@@ -183,67 +83,8 @@ h1 span:nth-child(7) {
     width: 0;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #b8afea, #827de0, #d7aeca);
-    animation: progress 2.1s ease-in-out 1.05s forwards;
-}
-
-@keyframes orb-appear {
-    from {
-        opacity: 0;
-        transform: translateY(14px) scale(0.82);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
-}
-
-@keyframes core-float {
-    from {
-        transform: translateY(-2px);
-    }
-
-    to {
-        transform: translateY(3px);
-    }
-}
-
-@keyframes ring-turn {
-    to {
-        transform: rotateX(65deg) rotate(336deg);
-    }
-}
-
-@keyframes ring-turn-reverse {
-    to {
-        transform: rotateX(65deg) rotate(-318deg);
-    }
-}
-
-@keyframes rise-in {
-    from {
-        opacity: 0;
-        transform: translateY(9px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes letter-in {
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
-}
-
-@keyframes fade-in {
-    to {
-        opacity: 1;
-    }
+    background: var(--violet);
+    animation: progress 2.1s ease-in-out 0.2s forwards;
 }
 
 @keyframes progress {
@@ -252,41 +93,9 @@ h1 span:nth-child(7) {
     }
 }
 
-@keyframes ambient-in {
-    to {
-        opacity: 1;
-    }
-}
-
-@keyframes ambient-breathe {
-    to {
-        transform: scale(1.12) translate(2%, 2%);
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
-
-    *,
-    *::before,
-    *::after {
-        animation-duration: 1ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-    }
-
-    @media (max-height: 500px) {
-        .welcome-orb {
-            width: 78px;
-            height: 78px;
-            margin-bottom: 12px;
-        }
-
-        .welcome-content {
-            padding: 16px;
-        }
-
-        .loading-track {
-            margin-top: 20px;
-        }
+    .loading-track span {
+        width: 100%;
+        animation: none;
     }
 }

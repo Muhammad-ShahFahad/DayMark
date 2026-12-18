@@ -9,7 +9,19 @@ from sqlalchemy.orm import Session
 
 from app import auth
 from app.database import Base
-from app.models import Deadline, EmailVerification, Subject, SubjectAssessment, User
+from tests.fake_storage import fake_storage
+from app.models import (
+    ChatConversation,
+    ChatMessage,
+    Deadline,
+    EmailVerification,
+    GeneratedArtifact,
+    Subject,
+    SubjectAssessment,
+    SubjectDocument,
+    SubjectDocumentChunk,
+    User,
+)
 
 
 class AccountDeletionTests(unittest.TestCase):
@@ -63,9 +75,53 @@ class AccountDeletionTests(unittest.TestCase):
                 attempts=0,
             ),
         )
+        storage_key = "biology-notes.txt"
+        document = SubjectDocument(
+            subject_id=subject.id,
+            owner_id=user.id,
+            title="Biology notes",
+            original_filename="biology-notes.txt",
+            storage_key=storage_key,
+            file_type="txt",
+            content_type="text/plain",
+            file_size=12,
+            processing_status="ready",
+            extracted_text="private notes",
+        )
+        conversation = ChatConversation(
+            student_id=user.id,
+            subject_id=subject.id,
+            title="Biology review",
+        )
+        self.db.add_all([document, conversation])
+        self.db.flush()
+        self.db.add_all(
+            [
+                SubjectDocumentChunk(
+                    document_id=document.id,
+                    subject_id=subject.id,
+                    owner_id=user.id,
+                    chunk_index=0,
+                    content="private notes",
+                ),
+                ChatMessage(
+                    conversation_id=conversation.id,
+                    role="user",
+                    content="Explain this topic.",
+                ),
+                GeneratedArtifact(
+                    conversation_id=conversation.id,
+                    student_id=user.id,
+                    artifact_type="revision_notes",
+                    title="Revision notes",
+                    content="private notes",
+                ),
+            ],
+        )
         self.db.commit()
 
-        with patch.object(auth, "invalidate_user_cache"):
+        with patch.object(auth, "invalidate_user_cache"), fake_storage() as stored:
+            stored.upload_object(storage_key, b"private notes", "text/plain")
             response = auth.delete_my_account(self.db, user)
 
         self.assertEqual(response.status_code, 204)
@@ -74,6 +130,12 @@ class AccountDeletionTests(unittest.TestCase):
         self.assertEqual(self.db.scalars(select(Subject)).all(), [])
         self.assertEqual(self.db.scalars(select(SubjectAssessment)).all(), [])
         self.assertEqual(self.db.scalars(select(EmailVerification)).all(), [])
+        self.assertEqual(self.db.scalars(select(SubjectDocument)).all(), [])
+        self.assertEqual(self.db.scalars(select(SubjectDocumentChunk)).all(), [])
+        self.assertEqual(self.db.scalars(select(ChatConversation)).all(), [])
+        self.assertEqual(self.db.scalars(select(ChatMessage)).all(), [])
+        self.assertEqual(self.db.scalars(select(GeneratedArtifact)).all(), [])
+        self.assertNotIn(storage_key, stored.objects)
 
 
 if __name__ == "__main__":

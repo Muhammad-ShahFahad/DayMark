@@ -10,6 +10,7 @@ from app.cache import (
 )
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.library import delete_subject_data, remove_stored_files
 from app.models import Subject, SubjectAssessment, User
 from app.schemas import (
     AssessmentScoreUpdate,
@@ -31,6 +32,8 @@ def build_subject_response(
     return SubjectResponse(
         id=subject.id,
         name=subject.name,
+        code=subject.code,
+        description=subject.description,
         expected_quiz_count=subject.expected_quiz_count,
         total_max_marks=sum(item.max_marks for item in assessments),
         assessments=assessments,
@@ -50,6 +53,8 @@ def create_subject(
     subject = Subject(
         user_id=current_user.id,
         name=subject_data.name.strip(),
+        code=subject_data.code,
+        description=subject_data.description,
         expected_quiz_count=len(subject_data.quizzes),
     )
 
@@ -207,8 +212,18 @@ def delete_subject(
             detail="Course not found.",
         )
 
+    storage_keys = delete_subject_data(db, subject.id, current_user.id)
     db.delete(subject)
     db.commit()
+    failed_files = remove_stored_files(storage_keys)
+    if failed_files:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=(
+                "The course was removed, but some stored library files "
+                "could not be deleted."
+            ),
+        )
     invalidate_user_cache(current_user.id, "subjects", "performance")
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -8,3 +8,5 @@ __pycache__/
 
 # Frontend dependencies and generated files
 node_modules/
+backend/mock_database.db
+.vscode/

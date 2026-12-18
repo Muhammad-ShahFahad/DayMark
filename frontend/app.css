@@ -54,6 +54,7 @@ select {
     display: flex;
     height: 100vh;
     flex-direction: column;
+    overflow-y: auto;
     padding: 27px 17px 18px;
     border-right: 1px solid var(--line);
     background: #fbfbfc;
@@ -90,6 +91,7 @@ select {
 }
 
 .sidebar-label {
+    margin-bottom: 6px;
     padding-left: 11px;
 }
 
@@ -97,8 +99,8 @@ select {
     display: flex;
     align-items: center;
     gap: 11px;
-    margin-top: 13px;
-    padding: 12px;
+    margin-top: 4px;
+    padding: 10px 12px;
     border-radius: 9px;
     color: #656872;
     font-size: 12px;
@@ -115,24 +117,9 @@ select {
     font-weight: 600;
 }
 
-.sidebar-bottom {
-    display: grid;
-    gap: 13px;
-    margin-top: auto;
-}
-
-.sidebar-note {
-    padding: 14px;
-    border: 1px solid #eeedf3;
-    border-radius: 11px;
-    background: white;
-    color: #81838d;
-    font-size: 11px;
-    line-height: 1.7;
-}
-
-.sidebar-note strong {
-    color: #494b55;
+.nav-unavailable {
+    cursor: not-allowed;
+    opacity: .48;
 }
 
 .main-content {
@@ -246,8 +233,8 @@ select {
     height: 150px;
     border-radius: 50%;
     background: #eeecff;
-    filter: blur(30px);
-    opacity: .8;
+    filter: blur(24px);
+    opacity: .55;
 }
 
 .mini-calendar {
@@ -255,12 +242,11 @@ select {
     z-index: 1;
     width: 190px;
     padding: 14px 15px 12px;
-    transform: rotate(2deg);
+    transform: none;
     border: 1px solid rgba(255, 255, 255, .9);
     border-radius: 12px;
     background: rgba(255, 255, 255, .94);
     box-shadow: 0 14px 35px rgba(68, 62, 130, .12);
-    animation: float-gently 4s ease-in-out infinite alternate;
 }
 
 .calendar-top {
@@ -276,18 +262,6 @@ select {
     height: 5px;
     border-radius: 50%;
     background: #d8d7df;
-}
-
-.calendar-dot:first-child {
-    background: #e6a59c;
-}
-
-.calendar-dot:nth-child(2) {
-    background: #e8ca8c;
-}
-
-.calendar-dot:nth-child(3) {
-    background: #9fc2aa;
 }
 
 .calendar-date {
@@ -346,30 +320,6 @@ select {
     width: 55px;
 }
 
-.art-note {
-    position: absolute;
-    z-index: 2;
-    right: 1px;
-    bottom: 13px;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 9px 11px;
-    transform: rotate(-4deg);
-    border: 1px solid #eeeaf7;
-    border-radius: 9px;
-    background: white;
-    box-shadow: 0 7px 20px rgba(68, 62, 130, .09);
-    color: #696a76;
-    font-size: 8px;
-    line-height: 1.4;
-}
-
-.note-star {
-    color: #d5ab61;
-    font-size: 14px;
-}
-
 .page-message {
     min-height: 15px;
     color: #7772bc;
@@ -377,7 +327,6 @@ select {
 }
 
 .panel,
-.next-card,
 .deadlines-panel {
     min-width: 0;
     padding: 22px;
@@ -393,7 +342,6 @@ select {
 }
 
 .panel h2,
-.next-card h2,
 .deadlines-heading h2 {
     margin: 7px 0 0;
     font-size: 16px;
@@ -425,33 +373,6 @@ select {
     color: #454751;
     font-size: 11px;
     font-weight: 550;
-}
-
-.next-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 13px;
-    align-self: start;
-    background: linear-gradient(145deg, #fff, #fbfaff);
-}
-
-.next-icon {
-    display: grid;
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-    place-items: center;
-    border: 1px solid #e8e6f8;
-    border-radius: 10px;
-    background: #f2f1fc;
-    color: var(--accent);
-}
-
-.next-card p {
-    margin: 8px 0 0;
-    color: var(--muted);
-    font-size: 11px;
-    line-height: 1.7;
 }
 
 .deadlines-heading {
@@ -780,16 +701,6 @@ select {
     }
 }
 
-@keyframes float-gently {
-    from {
-        transform: translateY(1px) rotate(2deg);
-    }
-
-    to {
-        transform: translateY(-4px) rotate(1deg);
-    }
-}
-
 @media (max-width: 1000px) {
     .deadline-form {
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -806,30 +717,33 @@ select {
         top: 0;
         z-index: 5;
         height: auto;
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 6px 8px;
-        padding: 10px 15px 8px;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 8px 15px;
+        scrollbar-width: thin;
         border-right: 0;
         border-bottom: 1px solid var(--line);
         background: #fbfbfc;
     }
 
     .brand {
-        grid-column: 1 / -1;
-        justify-self: start;
-        margin: 0 0 2px;
+        flex: 0 0 auto;
+        margin: 0 6px 0 0;
     }
 
-    .sidebar-label,
-    .sidebar-note {
+    .sidebar-label {
         display: none;
     }
 
     .nav-item {
         display: flex;
-        min-width: 0;
+        min-width: 76px;
         min-height: 44px;
+        flex: 0 0 auto;
         flex-direction: column;
         justify-content: center;
         gap: 3px;
@@ -842,10 +756,6 @@ select {
     .nav-item span {
         font-size: 16px;
         line-height: 1;
-    }
-
-    .sidebar-bottom {
-        display: none;
     }
 
     .topbar {
@@ -900,13 +810,7 @@ select {
         padding: 11px 13px;
     }
 
-    .art-note {
-        right: 10px;
-        bottom: 5px;
-    }
-
     .panel,
-    .next-card,
     .deadlines-panel {
         padding: 18px;
     }

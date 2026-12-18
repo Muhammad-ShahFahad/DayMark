@@ -16,34 +16,22 @@
     <div class="app-shell">
         <aside class="sidebar">
             <a class="brand" href="app.html" aria-label="Daymark dashboard">
-                <span class="brand-mark">d</span>
+                <span class="brand-mark" aria-hidden="true">d</span>
                 <span>daymark</span>
             </a>
-
             <p class="sidebar-label">YOUR SPACE</p>
-
-            <a class="nav-item" href="app.html">
-                <span aria-hidden="true">▦</span>
-                Dashboard
-            </a>
-
-            <a class="nav-item active" href="courses.html" aria-current="page">
-                <span aria-hidden="true">◫</span>
-                Courses
-            </a>
-
-            <a class="nav-item" href="performance.html">
-                <span aria-hidden="true">↗</span>
-                Performance
-            </a>
-
-            <div class="sidebar-bottom">
-                <div class="sidebar-note">
-                    Small steps add up.<br />
-                    <strong>Keep going.</strong>
-                </div>
-
-            </div>
+            <a class="nav-item" href="app.html"><span aria-hidden="true">▦</span> Dashboard</a>
+            <a class="nav-item active" href="courses.html" aria-current="page"><span aria-hidden="true">◫</span> My Courses</a>
+            <a class="nav-item" href="library.html"><span aria-hidden="true">▤</span> My Library</a>
+            <a class="nav-item" href="assignments.html"><span aria-hidden="true">□</span> Assignments</a>
+            <a class="nav-item" href="examinations.html"><span aria-hidden="true">◇</span> Examinations</a>
+            <a class="nav-item" href="calendar.html"><span aria-hidden="true">▣</span> Calendar</a>
+            <a class="nav-item" href="assistant.html"><span aria-hidden="true">✦</span> AI Study Assistant</a>
+            <a class="nav-item" href="chat-history.html"><span aria-hidden="true">◌</span> Chat History</a>
+            <a class="nav-item" href="study-plans.html"><span aria-hidden="true">☰</span> Study Plans</a>
+            <a class="nav-item" href="performance.html"><span aria-hidden="true">↗</span> Performance Analytics</a>
+            <a class="nav-item" href="notifications.html"><span aria-hidden="true">•</span> Notifications</a>
+            <a class="nav-item" href="account.html"><span aria-hidden="true">◉</span> Account</a>
         </aside>
 
         <main class="main-content">
@@ -94,6 +82,18 @@
                             <label for="subject-name">Course name</label>
                             <input id="subject-name" name="name" type="text" maxlength="120"
                                 placeholder="e.g. Introduction to Biology" required />
+                        </div>
+
+                        <div class="field">
+                            <label for="subject-code">Subject code</label>
+                            <input id="subject-code" name="code" type="text" maxlength="32"
+                                placeholder="e.g. BIO 101" />
+                        </div>
+
+                        <div class="field">
+                            <label for="subject-description">Description</label>
+                            <input id="subject-description" name="description" type="text" maxlength="500"
+                                placeholder="Optional course description" />
                         </div>
 
                         <div class="field">

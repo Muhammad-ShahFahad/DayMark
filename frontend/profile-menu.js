@@ -80,3 +80,11 @@ document.querySelectorAll(".profile-logout").forEach((button) => {
         window.location.replace("login.html");
     });
 });
+
+// On small screens the sidebar is a horizontal strip: keep the current page's tab in view.
+(function centerActiveNavItem() {
+    const sidebar = document.querySelector(".sidebar");
+    const active = sidebar && sidebar.querySelector(".nav-item.active");
+    if (!active || sidebar.scrollWidth <= sidebar.clientWidth) return;
+    sidebar.scrollLeft = active.offsetLeft - (sidebar.clientWidth - active.offsetWidth) / 2;
+})();

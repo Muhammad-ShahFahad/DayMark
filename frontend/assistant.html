@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Study Assistant — Daymark</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="chat-history.css" />
+    <script src="config.js?v=2" defer></script>
+    <script src="profile-menu.js" defer></script>
+    <script src="chat-history.js" defer></script>
+</head>
+
+<body data-view="assistant">
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="app.html" aria-label="Daymark dashboard">
+                <span class="brand-mark" aria-hidden="true">d</span>
+                <span>daymark</span>
+            </a>
+            <p class="sidebar-label">YOUR SPACE</p>
+            <a class="nav-item" href="app.html"><span aria-hidden="true">▦</span> Dashboard</a>
+            <a class="nav-item" href="courses.html"><span aria-hidden="true">◫</span> My Courses</a>
+            <a class="nav-item" href="library.html"><span aria-hidden="true">▤</span> My Library</a>
+            <a class="nav-item" href="assignments.html"><span aria-hidden="true">□</span> Assignments</a>
+            <a class="nav-item" href="examinations.html"><span aria-hidden="true">◇</span> Examinations</a>
+            <a class="nav-item" href="calendar.html"><span aria-hidden="true">▣</span> Calendar</a>
+            <a class="nav-item active" href="assistant.html" aria-current="page"><span aria-hidden="true">✦</span> AI Study Assistant</a>
+            <a class="nav-item" href="chat-history.html"><span aria-hidden="true">◌</span> Chat History</a>
+            <a class="nav-item" href="study-plans.html"><span aria-hidden="true">☰</span> Study Plans</a>
+            <a class="nav-item" href="performance.html"><span aria-hidden="true">↗</span> Performance Analytics</a>
+            <a class="nav-item" href="notifications.html"><span aria-hidden="true">•</span> Notifications</a>
+            <a class="nav-item" href="account.html"><span aria-hidden="true">◉</span> Account</a>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>Workspace <span class="breadcrumb-separator" aria-hidden="true">/</span> AI Study Assistant</div>
+                <div id="profile-menu" class="profile-menu">
+                    <button id="profile-menu-button" class="avatar profile-menu-button" type="button"
+                        aria-label="Open account menu" aria-controls="profile-dropdown" aria-expanded="false">
+                        <span id="user-initial">·</span>
+                    </button>
+                    <div id="profile-dropdown" class="profile-dropdown">
+                        <span id="menu-user-name" class="profile-dropdown-name">Student</span>
+                        <a class="profile-account" href="account.html">Account details</a>
+                        <button class="profile-logout" type="button">Log out</button>
+                    </div>
+                </div>
+            </header>
+
+            <div class="chat-workspace assistant-only">
+                <section class="assistant-pane" aria-label="AI Study Assistant">
+                    <header class="assistant-pane-heading">
+                        <div>
+                            <p class="eyebrow" id="assistant-scope">GENERAL ACADEMIC</p>
+                            <h2 id="conversation-title">New chat</h2>
+                            <p id="conversation-subtitle">Responses use your saved chat history.</p>
+                        </div>
+                        <div class="assistant-pane-actions">
+                            <a class="pane-link" href="chat-history.html">Chat history</a>
+                            <button id="new-conversation" class="pane-button" type="button">New chat</button>
+                        </div>
+                    </header>
+                    <div id="chat-error" class="chat-error" role="status" aria-live="polite"></div>
+                    <div id="chat-messages" class="chat-messages" role="log" aria-live="polite"></div>
+                    <div id="generated-artifacts" class="generated-artifacts" aria-label="Generated files"></div>
+
+                    <form id="chat-form" class="persistent-chat-form">
+                        <div class="composer-card">
+                            <label class="sr-only" for="chat-input">Your message</label>
+                            <textarea id="chat-input" rows="1" maxlength="4000"
+                                placeholder="Ask anything about your studies…" required></textarea>
+                            <div class="composer-footer">
+                                <div class="chat-options">
+                                    <label>
+                                        <span class="sr-only">Conversation subject</span>
+                                        <select id="chat-subject">
+                                            <option value="">General academic</option>
+                                        </select>
+                                    </label>
+                                    <label>
+                                        <span class="sr-only">Assistant action</span>
+                                        <select id="chat-action">
+                                            <option value="ask">Ask a question</option>
+                                            <option value="summarize">Summarize material</option>
+                                            <option value="explain">Explain a topic</option>
+                                            <option value="mcqs">Generate MCQs</option>
+                                            <option value="short_questions">Short questions</option>
+                                            <option value="long_questions">Long questions</option>
+                                            <option value="flashcards">Create flashcards</option>
+                                            <option value="exam_topics">Important exam topics</option>
+                                            <option value="revision_notes">Revision notes</option>
+                                            <option value="exam_plan">Exam preparation plan</option>
+                                        </select>
+                                    </label>
+                                    <label id="document-picker-label" hidden>
+                                        <span class="sr-only">Use a subject document</span>
+                                        <select id="chat-document">
+                                            <option value="">Relevant subject materials</option>
+                                        </select>
+                                    </label>
+                                </div>
+                                <button id="send-message" class="send-button" type="submit" aria-label="Send message">
+                                    <span aria-hidden="true">↑</span>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="assistant-disclaimer">
+                            Subject chats use only that subject’s materials. AI responses can be inaccurate.
+                            Press Enter to send, Shift + Enter for a new line.
+                        </p>
+                    </form>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+
+</html>

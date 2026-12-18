@@ -400,3 +400,28 @@
         min-height: 44px;
     }
 }
+
+.subject-card-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 12px;
+}
+
+.subject-card-links a {
+    display: inline-flex;
+    min-height: 28px;
+    align-items: center;
+    padding: 0 10px;
+    border: 1px solid #e6e6eb;
+    border-radius: 7px;
+    background: white;
+    color: #514d9d;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.subject-card-links a:hover {
+    border-color: #d7d4f1;
+    background: #f7f6fd;
+}

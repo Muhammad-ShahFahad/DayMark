@@ -188,7 +188,7 @@ function renderDeadlines() {
         const icon = document.createElement("span");
         icon.className = "empty-icon";
         icon.setAttribute("aria-hidden", "true");
-        icon.textContent = searchTerm ? "⌕" : "✦";
+        icon.textContent = searchTerm ? "⌕" : "";
 
         const heading = document.createElement("strong");
         heading.textContent = searchTerm

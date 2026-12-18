@@ -11,6 +11,9 @@ const authTitle = document.querySelector("#auth-title");
 const authDescription = document.querySelector("#auth-description");
 const API_URL = window.APP_CONFIG.API_BASE_URL;
 let verificationEmail = "";
+// Kept in memory only (never stored) because the server checks it at
+// verification, after the sign-up form has been reset.
+let verificationPassword = "";
 
 function showMessage(message, type = "info") {
     messageBox.textContent = message;
@@ -114,6 +117,7 @@ signupForm.addEventListener("submit", async (event) => {
             return;
         }
 
+        verificationPassword = password;
         showVerificationForm(email.toLowerCase());
         showMessage(result.detail, "info");
         signupForm.reset();
@@ -142,6 +146,7 @@ verificationForm.addEventListener("submit", async (event) => {
             body: JSON.stringify({
                 email: verificationEmail,
                 code: verificationCodeInput.value,
+                password: verificationPassword,
             }),
         });
         const result = await response.json();
@@ -151,9 +156,18 @@ verificationForm.addEventListener("submit", async (event) => {
                 getErrorMessage(result, "Could not verify your email."),
                 "error",
             );
+            if (response.status === 409) {
+                // A newer registration replaced this one: start sign-up over.
+                verificationPassword = "";
+                verificationForm.hidden = true;
+                signupForm.hidden = false;
+                authTitle.textContent = "Create your account";
+                authDescription.textContent = "Deadlines and progress, in one place.";
+            }
             return;
         }
 
+        verificationPassword = "";
         verificationForm.hidden = true;
         authTitle.textContent = "Email verified";
         authDescription.textContent = "You can now log in to your account.";

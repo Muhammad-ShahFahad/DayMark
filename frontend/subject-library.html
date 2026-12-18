@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Subject Library — Daymark</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="subject-library.css" />
+    <script src="config.js?v=2" defer></script>
+    <script src="profile-menu.js" defer></script>
+    <script src="subject-library.js" defer></script>
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="app.html" aria-label="Daymark dashboard">
+                <span class="brand-mark" aria-hidden="true">d</span>
+                <span>daymark</span>
+            </a>
+            <p class="sidebar-label">YOUR SPACE</p>
+            <a class="nav-item" href="app.html"><span aria-hidden="true">▦</span> Dashboard</a>
+            <a class="nav-item" href="courses.html"><span aria-hidden="true">◫</span> My Courses</a>
+            <a class="nav-item active" href="library.html" aria-current="page"><span aria-hidden="true">▤</span> My Library</a>
+            <a class="nav-item" href="assignments.html"><span aria-hidden="true">□</span> Assignments</a>
+            <a class="nav-item" href="examinations.html"><span aria-hidden="true">◇</span> Examinations</a>
+            <a class="nav-item" href="calendar.html"><span aria-hidden="true">▣</span> Calendar</a>
+            <a class="nav-item" href="assistant.html"><span aria-hidden="true">✦</span> AI Study Assistant</a>
+            <a class="nav-item" href="chat-history.html"><span aria-hidden="true">◌</span> Chat History</a>
+            <a class="nav-item" href="study-plans.html"><span aria-hidden="true">☰</span> Study Plans</a>
+            <a class="nav-item" href="performance.html"><span aria-hidden="true">↗</span> Performance Analytics</a>
+            <a class="nav-item" href="notifications.html"><span aria-hidden="true">•</span> Notifications</a>
+            <a class="nav-item" href="account.html"><span aria-hidden="true">◉</span> Account</a>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <a href="library.html">My Library</a>
+                    <span class="breadcrumb-separator" aria-hidden="true">/</span>
+                    <span id="breadcrumb-subject">Subject</span>
+                </div>
+                <div id="profile-menu" class="profile-menu">
+                    <button id="profile-menu-button" class="avatar profile-menu-button" type="button"
+                        aria-label="Open account menu" aria-controls="profile-dropdown" aria-expanded="false">
+                        <span id="user-initial">·</span>
+                    </button>
+                    <div id="profile-dropdown" class="profile-dropdown">
+                        <span id="menu-user-name" class="profile-dropdown-name">Student</span>
+                        <a class="profile-account" href="account.html">Account details</a>
+                        <button class="profile-logout" type="button">Log out</button>
+                    </div>
+                </div>
+            </header>
+
+            <div class="subject-library-content">
+                <div id="page-message" class="page-message" role="status" aria-live="polite">
+                    Loading subject library…
+                </div>
+
+                <section id="overview" class="subject-overview panel">
+                    <a class="library-back-link" href="library.html">← All subjects</a>
+                    <p class="eyebrow">SUBJECT LIBRARY</p>
+                    <h1 id="subject-name">Subject</h1>
+                    <p id="subject-description" class="subject-description"></p>
+                    <p class="subject-recent">Recently added: <span id="recent-material">No materials yet</span></p>
+                    <div class="subject-overview-stats">
+                        <div><strong id="document-count">0</strong><span>Documents</span></div>
+                        <div><strong id="note-count">0</strong><span>Notes</span></div>
+                        <div><strong id="assessment-progress-label">—</strong><span>Study progress</span></div>
+                    </div>
+                    <nav class="subject-tabs" aria-label="Subject library sections">
+                        <a href="#notes-documents">Notes &amp; Documents</a>
+                        <a href="#previous-materials">Previous Materials</a>
+                        <a href="#study-progress">Study Progress</a>
+                        <a href="#assistant">AI Assistant</a>
+                    </nav>
+                </section>
+
+                <section id="notes-documents" class="panel library-section">
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">CURRENT MATERIALS</p>
+                            <h2>Notes &amp; Documents</h2>
+                        </div>
+                    </div>
+                    <form id="upload-form" class="upload-form">
+                        <label class="upload-picker" for="document-files">
+                            <strong>Select files</strong>
+                            <span>PDF, DOCX, images, or TXT · Up to 8 at a time</span>
+                        </label>
+                        <input id="document-files" name="files" type="file" multiple
+                            accept=".pdf,.docx,.png,.jpg,.jpeg,.txt" required />
+                        <div class="upload-options">
+                            <div class="field">
+                                <label for="upload-category">Category</label>
+                                <select id="upload-category" name="category">
+                                    <option value="lecture_notes">Lecture Notes</option>
+                                    <option value="previous_exam_papers">Previous Exam Papers</option>
+                                    <option value="assignments">Assignments</option>
+                                    <option value="books_references">Books and References</option>
+                                    <option value="other_materials">Other Materials</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="upload-folder">Folder</label>
+                                <input id="upload-folder" name="folder" type="text" maxlength="100"
+                                    placeholder="Optional folder name" />
+                            </div>
+                            <button id="upload-button" class="add-deadline-button" type="submit">Upload materials</button>
+                        </div>
+                    </form>
+
+                    <div class="document-toolbar">
+                        <label>
+                            <span class="sr-only">Search current materials</span>
+                            <input id="active-search" type="search" placeholder="Search materials" />
+                        </label>
+                        <label>
+                            <span class="sr-only">Filter current materials by category</span>
+                            <select id="active-category">
+                                <option value="">All categories</option>
+                                <option value="lecture_notes">Lecture Notes</option>
+                                <option value="previous_exam_papers">Previous Exam Papers</option>
+                                <option value="assignments">Assignments</option>
+                                <option value="books_references">Books and References</option>
+                                <option value="other_materials">Other Materials</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="sr-only">Sort current materials</span>
+                            <select id="active-sort">
+                                <option value="date-desc">Newest first</option>
+                                <option value="date-asc">Oldest first</option>
+                                <option value="name-asc">Name A–Z</option>
+                                <option value="name-desc">Name Z–A</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div id="active-documents" class="documents-list" aria-live="polite"></div>
+                </section>
+
+                <section id="previous-materials" class="panel library-section">
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">YOUR ARCHIVE</p>
+                            <h2>Previous Materials</h2>
+                        </div>
+                        <span class="archive-note">Archived materials stay until you delete them.</span>
+                    </div>
+                    <div class="document-toolbar">
+                        <label>
+                            <span class="sr-only">Search archived materials</span>
+                            <input id="archive-search" type="search" placeholder="Search archive" />
+                        </label>
+                        <label>
+                            <span class="sr-only">Filter archived materials by category</span>
+                            <select id="archive-category">
+                                <option value="">All categories</option>
+                                <option value="lecture_notes">Lecture Notes</option>
+                                <option value="previous_exam_papers">Previous Exam Papers</option>
+                                <option value="assignments">Assignments</option>
+                                <option value="books_references">Books and References</option>
+                                <option value="other_materials">Other Materials</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="sr-only">Sort archived materials</span>
+                            <select id="archive-sort">
+                                <option value="date-desc">Newest first</option>
+                                <option value="date-asc">Oldest first</option>
+                                <option value="name-asc">Name A–Z</option>
+                                <option value="name-desc">Name Z–A</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div id="archived-documents" class="documents-list" aria-live="polite"></div>
+                </section>
+
+                <section id="study-progress" class="panel progress-panel">
+                    <div>
+                        <p class="eyebrow">STUDY PROGRESS</p>
+                        <h2>Assessment completion</h2>
+                    </div>
+                    <div class="progress-track" role="progressbar" aria-label="Assessment completion"
+                        aria-valuemin="0" aria-valuemax="100">
+                        <div id="assessment-progress" class="progress-fill"></div>
+                    </div>
+                </section>
+
+                <section id="assistant" class="assistant-card">
+                    <div>
+                        <p class="eyebrow">SUBJECT-SCOPED AI</p>
+                        <h2>Study with your course materials</h2>
+                        <p>Ask questions, summarize notes, or prepare for an exam using this subject’s library.</p>
+                    </div>
+                    <a id="open-subject-assistant" class="add-deadline-button" href="assistant.html">
+                        Open AI assistant
+                    </a>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <dialog id="edit-document-dialog" class="edit-dialog">
+        <form id="edit-document-form" class="edit-form">
+            <p class="eyebrow">DOCUMENT DETAILS</p>
+            <h2>Edit material</h2>
+            <input id="edit-document-id" type="hidden" />
+            <div class="field">
+                <label for="edit-document-title">Title</label>
+                <input id="edit-document-title" type="text" maxlength="200" required />
+            </div>
+            <div class="field">
+                <label for="edit-document-description">Description</label>
+                <textarea id="edit-document-description" rows="3" maxlength="4000"></textarea>
+            </div>
+            <div class="field">
+                <label for="edit-document-category">Category</label>
+                <select id="edit-document-category">
+                    <option value="lecture_notes">Lecture Notes</option>
+                    <option value="previous_exam_papers">Previous Exam Papers</option>
+                    <option value="assignments">Assignments</option>
+                    <option value="books_references">Books and References</option>
+                    <option value="other_materials">Other Materials</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="edit-document-folder">Folder</label>
+                <input id="edit-document-folder" type="text" maxlength="100" />
+            </div>
+            <div class="edit-actions">
+                <button id="cancel-document-edit" class="cancel-button" type="button">Cancel</button>
+                <button class="confirm-edit-button" type="submit">Save changes</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="preview-dialog" class="preview-dialog">
+        <header class="preview-dialog-header">
+            <h2 id="preview-title">Document preview</h2>
+            <div>
+                <button id="preview-open" class="preview-action" type="button">Open in new tab</button>
+                <button id="preview-download" class="preview-action primary" type="button">Download</button>
+                <button id="close-preview" class="preview-close" type="button" aria-label="Close preview">×</button>
+            </div>
+        </header>
+        <div id="preview-content" class="preview-content" aria-live="polite"></div>
+    </dialog>
+</body>
+
+</html>

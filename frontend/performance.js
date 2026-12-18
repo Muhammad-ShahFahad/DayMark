@@ -8,17 +8,8 @@ const chart = document.querySelector("#performance-chart");
 const chartScroll = document.querySelector("#chart-scroll");
 const graphEmpty = document.querySelector("#graph-empty");
 const subjectResults = document.querySelector("#subject-results");
-const chatOpenButton = document.querySelector("#ai-chat-open");
-const chatCloseButton = document.querySelector("#ai-chat-close");
-const chatPanel = document.querySelector("#ai-chat-panel");
-const chatForm = document.querySelector("#ai-chat-form");
-const chatInput = document.querySelector("#ai-chat-input");
-const chatMessages = document.querySelector("#ai-chat-messages");
-const chatSendButton = document.querySelector("#ai-chat-send");
-const chatStatus = document.querySelector("#ai-chat-status");
 
 let subjectsForChart = [];
-const conversation = [];
 
 function goToLogin() {
     sessionStorage.removeItem("access_token");
@@ -220,90 +211,6 @@ function renderPerformance(summary) {
 window.addEventListener("resize", () => {
     if (subjectsForChart.length > 0) {
         drawChart(subjectsForChart);
-    }
-});
-
-function setChatOpen(isOpen) {
-    chatPanel.hidden = !isOpen;
-    chatOpenButton.setAttribute("aria-expanded", String(isOpen));
-    if (isOpen) chatInput.focus();
-}
-
-function appendChatMessage(role, content, className = "") {
-    const message = document.createElement("p");
-    message.className = `ai-chat-message ${role}${className ? ` ${className}` : ""}`;
-    message.textContent = content;
-    chatMessages.append(message);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-    return message;
-}
-
-async function sendChatMessage(event) {
-    event.preventDefault();
-    const content = chatInput.value.trim();
-    if (!content || chatSendButton.disabled) return;
-
-    chatInput.value = "";
-    const userMessage = appendChatMessage("user", content);
-    if (conversation.length >= 20) {
-        conversation.splice(0, 2);
-    }
-    conversation.push({ role: "user", content });
-
-    const pendingMessage = appendChatMessage("assistant", "Thinking…", "pending");
-    chatSendButton.disabled = true;
-    chatInput.disabled = true;
-    chatStatus.textContent = "The assistant is responding…";
-
-    try {
-        const response = await fetch(`${API_URL}/api/ai/chat`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ messages: conversation }),
-        });
-
-        if (response.status === 401) {
-            goToLogin();
-            throw new Error("Your login expired. Please log in again.");
-        }
-
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(result.detail || "The AI assistant could not respond.");
-        }
-
-        pendingMessage.classList.remove("pending");
-        pendingMessage.textContent = result.reply;
-        conversation.push({ role: "assistant", content: result.reply });
-        chatStatus.textContent =
-            "Your courses, marks, and messages are sent to Groq to personalize replies. AI may be inaccurate.";
-    } catch (error) {
-        userMessage.remove();
-        pendingMessage.remove();
-        conversation.pop();
-        chatInput.value = content;
-        chatStatus.textContent = error.message || "The AI assistant could not respond.";
-    } finally {
-        chatSendButton.disabled = false;
-        chatInput.disabled = false;
-        chatInput.focus();
-    }
-}
-
-chatOpenButton.addEventListener("click", () => setChatOpen(true));
-chatCloseButton.addEventListener("click", () => {
-    setChatOpen(false);
-    chatOpenButton.focus();
-});
-chatForm.addEventListener("submit", sendChatMessage);
-
-document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !chatPanel.hidden) {
-        setChatOpen(false);
-        chatOpenButton.focus();
     }
 });
 

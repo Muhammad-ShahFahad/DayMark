@@ -199,9 +199,14 @@ function createSubjectCard(subject) {
 
     const detail = document.createElement("p");
     detail.textContent =
-        `${subject.expected_quiz_count} ${subject.expected_quiz_count === 1 ? "quiz" : "quizzes"} · ${subject.assessments.length} assessments`;
+        `${subject.code ? `${subject.code} · ` : ""}${subject.expected_quiz_count} ${subject.expected_quiz_count === 1 ? "quiz" : "quizzes"} · ${subject.assessments.length} assessments`;
 
     titleGroup.append(title, detail);
+    if (subject.description) {
+        const description = document.createElement("p");
+        description.textContent = subject.description;
+        titleGroup.append(description);
+    }
 
     const total = document.createElement("span");
     total.className = "subject-total";
@@ -216,6 +221,19 @@ function createSubjectCard(subject) {
 
     heading.append(titleGroup, total, removeButton);
 
+    const links = document.createElement("div");
+    links.className = "subject-card-links";
+    for (const [label, href] of [
+        ["Materials", `subject-library.html?subject_id=${encodeURIComponent(subject.id)}`],
+        ["Ask AI", `assistant.html?subject_id=${encodeURIComponent(subject.id)}&new=1`],
+    ]) {
+        const link = document.createElement("a");
+        link.href = href;
+        link.textContent = label;
+        link.setAttribute("aria-label", `${label}: ${subject.name}`);
+        links.append(link);
+    }
+
     const assessmentList = document.createElement("div");
     assessmentList.className = "assessment-list";
 
@@ -223,6 +241,7 @@ function createSubjectCard(subject) {
         assessmentList.append(createAssessmentRow(subject, assessment));
     }
 
+    titleGroup.append(links);
     card.append(heading, assessmentList);
     return card;
 }
@@ -366,6 +385,8 @@ subjectForm.addEventListener("submit", async (event) => {
 
     const subjectData = {
         name: formData.get("name").trim(),
+        code: formData.get("code").trim() || null,
+        description: formData.get("description").trim() || null,
         quizzes: quizInputs.map((input) => ({
             max_marks: Number(input.value),
         })),

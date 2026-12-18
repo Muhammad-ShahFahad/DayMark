@@ -18,7 +18,26 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.email_service import ensure_email_delivery_configured, send_verification_code
-from app.models import Deadline, EmailVerification, Subject, SubjectAssessment, User
+from app.library import remove_stored_files
+from app.rate_limit import (
+    DAY,
+    HOUR,
+    MINUTE,
+    enforce_rate_limit,
+    limit_by_ip,
+)
+from app.models import (
+    ChatConversation,
+    ChatMessage,
+    Deadline,
+    EmailVerification,
+    GeneratedArtifact,
+    Subject,
+    SubjectAssessment,
+    SubjectDocument,
+    SubjectDocumentChunk,
+    User,
+)
 from app.schemas import (
     EmailResendRequest,
     EmailVerificationRequest,
@@ -48,6 +67,7 @@ def get_google_sign_in_config():
 @router.post(
     "/register",
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(limit_by_ip("register", 10, HOUR))],
 )
 def register_user(
     user_data: UserCreate,
@@ -60,6 +80,9 @@ def register_user(
             detail="Please use a Gmail address ending in @gmail.com.",
         )
 
+    # Each registration sends an email; cap it per address to protect inboxes
+    # and the SMTP quota.
+    enforce_rate_limit("register:email", email, 5, HOUR)
     ensure_email_delivery_configured()
 
     existing_user = db.scalar(select(User).where(User.email == email))
@@ -71,6 +94,12 @@ def register_user(
             ),
         )
         if pending_verification is not None and not existing_user.is_verified:
+            # An unverified account proves nothing about who created it. Replace
+            # its details with this attempt's, so a squatter's password cannot
+            # survive the real owner's verification.
+            existing_user.full_name = user_data.full_name.strip()
+            existing_user.hashed_password = hash_password(user_data.password)
+            db.commit()
             sent = _issue_verification_code(
                 db,
                 existing_user,
@@ -114,12 +143,19 @@ def register_user(
     }
 
 
-@router.post("/verify-email")
+@router.post(
+    "/verify-email",
+    dependencies=[Depends(limit_by_ip("verify-email", 30, 15 * MINUTE))],
+)
 def verify_email(
     verification_data: EmailVerificationRequest,
     db: Session = Depends(get_db),
 ):
     email = str(verification_data.email).lower()
+    # Resending a code resets its attempt counter, so this per-email cap is
+    # what bounds brute-forcing the six-digit code over time.
+    enforce_rate_limit("verify-email:email", email, 10, HOUR)
+    enforce_rate_limit("verify-email:email-daily", email, 30, DAY)
     user = db.scalar(select(User).where(User.email == email))
     verification = None
     if user is not None:
@@ -159,13 +195,33 @@ def verify_email(
             detail="That verification code is incorrect.",
         )
 
+    if user.hashed_password is None or not verify_password(
+        verification_data.password,
+        user.hashed_password,
+    ):
+        # Someone else registered this email after you did. Make them sign up
+        # again instead of activating an account whose password they don't know.
+        verification.attempts += 1
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "This sign-up was replaced by a newer registration for this "
+                "email. Please register again."
+            ),
+        )
+
     db.delete(verification)
     user.is_verified = True
     db.commit()
     return {"detail": "Email verified. You can now log in."}
 
 
-@router.post("/resend-verification", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/resend-verification",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(limit_by_ip("resend-verification", 10, HOUR))],
+)
 def resend_verification_code(
     request: EmailResendRequest,
     db: Session = Depends(get_db),
@@ -177,6 +233,7 @@ def resend_verification_code(
             detail="Please use a Gmail address ending in @gmail.com.",
         )
 
+    enforce_rate_limit("resend-verification:email", email, 5, HOUR)
     ensure_email_delivery_configured()
 
     user = db.scalar(select(User).where(User.email == email))
@@ -194,12 +251,18 @@ def resend_verification_code(
     }
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(limit_by_ip("login", 30, 5 * MINUTE))],
+)
 def login_user(
     credentials: LoginRequest,
     db: Session = Depends(get_db),
 ):
     email = str(credentials.email).lower()
+    # Per-account cap: stops password guessing even from many IPs.
+    enforce_rate_limit("login:email", email, 10, 15 * MINUTE)
 
     user = db.scalar(select(User).where(User.email == email))
 
@@ -232,7 +295,11 @@ def login_user(
     }
 
 
-@router.post("/google", response_model=TokenResponse)
+@router.post(
+    "/google",
+    response_model=TokenResponse,
+    dependencies=[Depends(limit_by_ip("google", 30, 5 * MINUTE))],
+)
 def google_sign_in(
     credentials: GoogleCredentialRequest,
     db: Session = Depends(get_db),
@@ -340,7 +407,11 @@ def google_sign_in(
         ),
     )
     if pending_verification is not None:
+        # A pending verification means nobody proved they own this inbox when
+        # the password was set; Google just did. Drop that password so whoever
+        # registered it (possibly an attacker) cannot log in with it.
         db.delete(pending_verification)
+        user.hashed_password = None
         user.is_verified = True
         db.commit()
 
@@ -363,6 +434,39 @@ def delete_my_account(
     current_user: User = Depends(get_current_user),
 ):
     subject_ids = select(Subject.id).where(Subject.user_id == current_user.id)
+    conversation_ids = select(ChatConversation.id).where(
+        ChatConversation.student_id == current_user.id
+    )
+    storage_keys = list(
+        db.scalars(
+            select(SubjectDocument.storage_key).where(
+                SubjectDocument.owner_id == current_user.id
+            )
+        ).all()
+    )
+    db.execute(
+        delete(SubjectDocumentChunk).where(
+            SubjectDocumentChunk.owner_id == current_user.id,
+        ),
+    )
+    db.execute(
+        delete(SubjectDocument).where(SubjectDocument.owner_id == current_user.id),
+    )
+    db.execute(
+        delete(ChatMessage).where(
+            ChatMessage.conversation_id.in_(conversation_ids),
+        ),
+    )
+    db.execute(
+        delete(GeneratedArtifact).where(
+            GeneratedArtifact.student_id == current_user.id,
+        ),
+    )
+    db.execute(
+        delete(ChatConversation).where(
+            ChatConversation.student_id == current_user.id,
+        ),
+    )
     db.execute(
         delete(SubjectAssessment).where(
             SubjectAssessment.subject_id.in_(subject_ids),
@@ -378,6 +482,15 @@ def delete_my_account(
     db.delete(current_user)
     db.commit()
     invalidate_user_cache(current_user.id, "subjects", "performance")
+    failed_files = remove_stored_files(storage_keys)
+    if failed_files:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=(
+                "The account was deleted, but some stored library files "
+                "could not be removed."
+            ),
+        )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

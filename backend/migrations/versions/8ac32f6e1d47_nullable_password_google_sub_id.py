@@ -18,17 +18,32 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table("users") as batch_op:
-        batch_op.alter_column(
-            "hashed_password",
-            existing_type=sa.String(length=255),
-            nullable=True,
-        )
-        batch_op.add_column(
-            sa.Column("google_sub_id", sa.String(length=255), nullable=True),
-        )
-        batch_op.create_index(
+    inspector = sa.inspect(op.get_bind())
+    columns = {column["name"] for column in inspector.get_columns("users")}
+
+    password_column = next(
+        column for column in inspector.get_columns("users")
+        if column["name"] == "hashed_password"
+    )
+    if not password_column["nullable"]:
+        with op.batch_alter_table("users") as batch_op:
+            batch_op.alter_column(
+                "hashed_password",
+                existing_type=sa.String(length=255),
+                nullable=True,
+            )
+
+    if "google_sub_id" not in columns:
+        with op.batch_alter_table("users") as batch_op:
+            batch_op.add_column(
+                sa.Column("google_sub_id", sa.String(length=255), nullable=True),
+            )
+
+    index_names = {index["name"] for index in inspector.get_indexes("users")}
+    if "ix_users_google_sub_id" not in index_names:
+        op.create_index(
             "ix_users_google_sub_id",
+            "users",
             ["google_sub_id"],
             unique=True,
         )
