@@ -80,3 +80,21 @@ class RateLimitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RedisConnectionUrlTests(unittest.TestCase):
+    def test_upstash_urls_always_use_tls(self):
+        self.assertEqual(
+            cache.connection_url("redis://default:secret@eu1-example.upstash.io:6379"),
+            "rediss://default:secret@eu1-example.upstash.io:6379",
+        )
+        self.assertEqual(
+            cache.connection_url(" rediss://default:secret@eu1-example.upstash.io:6379\n"),
+            "rediss://default:secret@eu1-example.upstash.io:6379",
+        )
+
+    def test_other_urls_are_unchanged(self):
+        self.assertEqual(cache.connection_url("redis://redis:6379/0"), "redis://redis:6379/0")
+
+    def test_client_uses_resp2(self):
+        self.assertEqual(cache.redis_client.connection_pool.connection_kwargs["protocol"], 2)

@@ -1,6 +1,7 @@
 import json
 import logging
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from redis import Redis
 from redis.backoff import ExponentialBackoff
@@ -18,8 +19,23 @@ logger = logging.getLogger(__name__)
 #   command on such a connection fails even though Redis is healthy;
 # - a health check before reusing a connection idle for 30 seconds, which
 #   catches most of those closed connections before a command is sent.
+
+
+def connection_url(url: str) -> str:
+    """Upstash only accepts TLS, and closes plain `redis://` connections
+    during the handshake; use `rediss://` for it whatever the URL says."""
+    parts = urlsplit(url.strip())
+    if parts.scheme == "redis" and (parts.hostname or "").endswith(".upstash.io"):
+        logger.warning("REDIS_URL uses redis:// for Upstash; connecting with TLS instead.")
+        return urlunsplit(parts._replace(scheme="rediss"))
+    return url.strip()
+
+
+# RESP2 is the protocol every Redis-compatible server accepts; this client only
+# needs plain GET/SET/INCR, which RESP3 adds nothing to.
 redis_client: Redis = Redis.from_url(
-    settings.redis_url,
+    connection_url(settings.redis_url),
+    protocol=2,
     decode_responses=True,
     socket_connect_timeout=2,
     socket_timeout=1,
