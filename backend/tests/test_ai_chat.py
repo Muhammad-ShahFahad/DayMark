@@ -1,4 +1,5 @@
 import unittest
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import ai_chat
 from app.database import Base
-from app.models import Subject, SubjectAssessment, User
+from app.models import ChatConversation, Deadline, Subject, SubjectAssessment, User
 from app.schemas import ChatRequest
 
 
@@ -69,6 +70,55 @@ class AIChatTests(unittest.TestCase):
     def tearDown(self):
         self.db.close()
         self.engine.dispose()
+
+    def add_deadlines(self):
+        other = self.db.query(User).filter_by(email="another@gmail.com").one()
+        today = date.today()
+        rows = [
+            (self.user, "Lab report", " biology ", 3, False),
+            (self.user, "Old essay", None, -2, False),
+            (self.user, "Finished task", "Biology", 1, True),
+            (other, "Someone else's task", "Biology", 1, False),
+        ]
+        self.db.add_all(
+            Deadline(
+                owner_id=owner.id,
+                title=title,
+                course=course,
+                due_date=today + timedelta(days=days),
+                completed=completed,
+            )
+            for owner, title, course, days, completed in rows
+        )
+        self.db.commit()
+
+    def test_context_lists_only_own_unfinished_deadlines(self):
+        self.add_deadlines()
+
+        context = ai_chat.get_student_academic_context(self.db, self.user)
+
+        self.assertEqual(context["today"], date.today().isoformat())
+        upcoming = context["deadlines"]["upcoming"]
+        self.assertEqual([item["title"] for item in upcoming], ["Lab report"])
+        self.assertEqual(upcoming[0]["days_until_due"], 3)
+        overdue = context["deadlines"]["overdue"]
+        self.assertEqual([item["title"] for item in overdue], ["Old essay"])
+
+    def test_subject_chat_only_sees_that_subjects_deadlines(self):
+        self.add_deadlines()
+        subject = self.db.query(Subject).filter_by(name="Biology").one()
+
+        context, _ = ai_chat.get_subject_context(
+            self.db,
+            ChatConversation(subject_id=subject.id),
+            self.user,
+        )
+
+        self.assertEqual(
+            [item["title"] for item in context["deadlines"]["upcoming"]],
+            ["Lab report"],
+        )
+        self.assertEqual(context["deadlines"]["overdue"], [])
 
     def test_chat_requires_server_api_key(self):
         request = ChatRequest(messages=[{"role": "user", "content": "Help me plan."}])
