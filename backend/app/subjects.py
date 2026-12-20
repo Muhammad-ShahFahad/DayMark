@@ -10,13 +10,22 @@ from app.cache import (
 )
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.library import delete_subject_data, remove_stored_files
-from app.models import Subject, SubjectAssessment, User
+from app.library import delete_subject_data, get_owned_subject, remove_stored_files
+from app.models import Semester, Subject, SubjectAssessment, User
 from app.schemas import (
-    AssessmentScoreUpdate,
+    AssessmentUpdate,
+    SharingResult,
+    SharingUpdate,
     SubjectAssessmentResponse,
     SubjectCreate,
     SubjectResponse,
+    SubjectUpdate,
+)
+from app.semesters import (
+    AFFECTED_CACHES,
+    get_or_create_semester,
+    semesters_by_id,
+    set_documents_visibility,
 )
 
 router = APIRouter(
@@ -25,9 +34,23 @@ router = APIRouter(
 )
 
 
+def load_assessments(db: Session, subject_ids: list[int]) -> dict[int, list[SubjectAssessment]]:
+    by_subject: dict[int, list[SubjectAssessment]] = {subject_id: [] for subject_id in subject_ids}
+    if not subject_ids:
+        return by_subject
+    for assessment in db.scalars(
+        select(SubjectAssessment)
+        .where(SubjectAssessment.subject_id.in_(subject_ids))
+        .order_by(SubjectAssessment.id)
+    ):
+        by_subject[assessment.subject_id].append(assessment)
+    return by_subject
+
+
 def build_subject_response(
     subject: Subject,
     assessments: list[SubjectAssessment],
+    semester: Semester | None = None,
 ) -> SubjectResponse:
     return SubjectResponse(
         id=subject.id,
@@ -37,6 +60,9 @@ def build_subject_response(
         expected_quiz_count=subject.expected_quiz_count,
         total_max_marks=sum(item.max_marks for item in assessments),
         assessments=assessments,
+        semester_id=semester.id if semester else None,
+        semester_name=semester.name if semester else None,
+        semester_completed=semester.is_completed if semester else False,
     )
 
 
@@ -50,11 +76,13 @@ def create_subject(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    semester = get_or_create_semester(db, current_user.id, subject_data.semester)
     subject = Subject(
         user_id=current_user.id,
         name=subject_data.name.strip(),
         code=subject_data.code,
         description=subject_data.description,
+        semester_id=semester.id,
         expected_quiz_count=len(subject_data.quizzes),
     )
 
@@ -91,72 +119,95 @@ def create_subject(
     db.add_all(assessments)
     db.commit()
     db.refresh(subject)
-    invalidate_user_cache(current_user.id, "subjects", "performance", "library")
+    db.refresh(semester)
+    invalidate_user_cache(current_user.id, *AFFECTED_CACHES)
 
-    saved_assessments = db.scalars(
-        select(SubjectAssessment)
-        .where(SubjectAssessment.subject_id == subject.id)
-        .order_by(SubjectAssessment.id)
+    return build_subject_response(
+        subject, load_assessments(db, [subject.id])[subject.id], semester
+    )
+
+
+def all_subject_responses(db: Session, user_id: int) -> list[SubjectResponse]:
+    """Every course of the student, current and past, served from Redis."""
+    cache_key = user_cache_key("subjects", user_id)
+    cached_subjects = get_cached_json(cache_key)
+    if cached_subjects is not None:
+        return [SubjectResponse.model_validate(item) for item in cached_subjects]
+
+    subjects = db.scalars(
+        select(Subject).where(Subject.user_id == user_id).order_by(Subject.name)
     ).all()
-
-    return build_subject_response(subject, list(saved_assessments))
+    assessments = load_assessments(db, [subject.id for subject in subjects])
+    semesters = semesters_by_id(db, (subject.semester_id for subject in subjects))
+    result = [
+        build_subject_response(
+            subject,
+            assessments[subject.id],
+            semesters.get(subject.semester_id),
+        )
+        for subject in subjects
+    ]
+    set_cached_json(cache_key, [subject.model_dump(mode="json") for subject in result])
+    return result
 
 
 @router.get("", response_model=list[SubjectResponse])
 def list_subjects(
+    include_completed: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    cache_key = user_cache_key("subjects", current_user.id)
-    cached_subjects = get_cached_json(cache_key)
-    if cached_subjects is not None:
-        return cached_subjects
+    """Current courses; pass include_completed=true to add past semesters."""
+    subjects = all_subject_responses(db, current_user.id)
+    if include_completed:
+        return subjects
+    return [subject for subject in subjects if not subject.semester_completed]
 
-    subjects = db.scalars(
-        select(Subject).where(Subject.user_id == current_user.id).order_by(Subject.name)
-    ).all()
 
-    if not subjects:
-        set_cached_json(cache_key, [])
-        return []
-
-    subject_ids = [subject.id for subject in subjects]
-
-    assessments = db.scalars(
-        select(SubjectAssessment)
-        .where(SubjectAssessment.subject_id.in_(subject_ids))
-        .order_by(SubjectAssessment.id)
-    ).all()
-
-    assessments_by_subject: dict[int, list[SubjectAssessment]] = {
-        subject_id: [] for subject_id in subject_ids
-    }
-
-    for assessment in assessments:
-        assessments_by_subject[assessment.subject_id].append(assessment)
-
-    result = [
-        build_subject_response(
-            subject,
-            assessments_by_subject[subject.id],
-        )
-        for subject in subjects
-    ]
-    set_cached_json(
-        cache_key,
-        [subject.model_dump(mode="json") for subject in result],
+@router.patch("/{subject_id}", response_model=SubjectResponse)
+def move_subject(
+    subject_id: int,
+    update: SubjectUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Put a course in a semester, e.g. one created before semesters existed."""
+    subject = get_owned_subject(db, subject_id, current_user.id)
+    semester = get_or_create_semester(db, current_user.id, update.semester)
+    subject.semester_id = semester.id
+    db.commit()
+    db.refresh(subject)
+    db.refresh(semester)
+    invalidate_user_cache(current_user.id, *AFFECTED_CACHES)
+    return build_subject_response(
+        subject, load_assessments(db, [subject.id])[subject.id], semester
     )
-    return result
+
+
+@router.put("/{subject_id}/sharing", response_model=SharingResult)
+def share_subject_materials(
+    subject_id: int,
+    sharing: SharingUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Set who can see every material in this course."""
+    subject = get_owned_subject(db, subject_id, current_user.id)
+    return SharingResult(
+        updated=set_documents_visibility(
+            db, current_user.id, [subject.id], sharing.visibility
+        )
+    )
 
 
 @router.patch(
     "/{subject_id}/assessments/{assessment_id}",
     response_model=SubjectAssessmentResponse,
 )
-def record_assessment_score(
+def update_assessment(
     subject_id: int,
     assessment_id: int,
-    score_data: AssessmentScoreUpdate,
+    update_data: AssessmentUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -176,16 +227,22 @@ def record_assessment_score(
             detail="Assessment not found.",
         )
 
-    if (
-        score_data.obtained_marks is not None
-        and score_data.obtained_marks > assessment.max_marks
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Marks cannot exceed {assessment.max_marks}.",
-        )
+    changed = update_data.model_fields_set
 
-    assessment.obtained_marks = score_data.obtained_marks
+    if "obtained_marks" in changed:
+        if (
+            update_data.obtained_marks is not None
+            and update_data.obtained_marks > assessment.max_marks
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Marks cannot exceed {assessment.max_marks}.",
+            )
+        assessment.obtained_marks = update_data.obtained_marks
+
+    if "scheduled_date" in changed:
+        assessment.scheduled_date = update_data.scheduled_date
+
     db.commit()
     db.refresh(assessment)
     invalidate_user_cache(current_user.id, "subjects", "performance", "library")

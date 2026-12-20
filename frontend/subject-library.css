@@ -416,3 +416,9 @@
         padding-inline: var(--space-4);
     }
 }
+
+.document-badge.shared {
+    border-color: var(--success-border);
+    background: var(--success-soft);
+    color: var(--success);
+}

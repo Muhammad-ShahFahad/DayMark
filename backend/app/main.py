@@ -10,6 +10,9 @@ from app.config import settings
 from app.deadlines import router as deadlines_router
 from app.library import router as library_router
 from app.performance import router as performance_router
+from app.semesters import router as semesters_router
+from app.sharing import router as sharing_router
+from app.social import router as social_router
 from app.subjects import router as subjects_router
 
 
@@ -46,6 +49,9 @@ app.include_router(deadlines_router)
 app.include_router(library_router)
 app.include_router(performance_router)
 app.include_router(subjects_router)
+app.include_router(semesters_router)
+app.include_router(social_router)
+app.include_router(sharing_router)
 
 
 @app.get("/health")

@@ -652,7 +652,7 @@ async function deleteConversation(conversation) {
 }
 
 async function loadSubjects() {
-    const response = await apiRequest("/api/subjects");
+    const response = await apiRequest("/api/subjects?include_completed=true");
     if (!response.ok) throw new Error(await responseError(response, "Could not load your subjects."));
     const subjects = await response.json();
     subjects.forEach((subject) => {

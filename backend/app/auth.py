@@ -18,7 +18,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.email_service import ensure_email_delivery_configured, send_verification_code
-from app.library import remove_stored_files
+from app.library import delete_document_reactions, remove_stored_files
 from app.rate_limit import (
     DAY,
     HOUR,
@@ -30,13 +30,20 @@ from app.models import (
     ChatConversation,
     ChatMessage,
     Deadline,
+    DocumentLike,
     EmailVerification,
+    Friendship,
     GeneratedArtifact,
+    Report,
+    SavedDocument,
+    Semester,
     Subject,
     SubjectAssessment,
     SubjectDocument,
     SubjectDocumentChunk,
     User,
+    UserAvatar,
+    UserBlock,
 )
 from app.schemas import (
     EmailResendRequest,
@@ -449,6 +456,27 @@ def delete_my_account(
             SubjectDocumentChunk.owner_id == current_user.id,
         ),
     )
+    # Others' likes and saves of this student's documents, then the
+    # student's own likes, saves, friendships, blocks, and reports.
+    delete_document_reactions(
+        db,
+        select(SubjectDocument.id).where(SubjectDocument.owner_id == current_user.id),
+    )
+    db.execute(delete(DocumentLike).where(DocumentLike.user_id == current_user.id))
+    db.execute(delete(SavedDocument).where(SavedDocument.user_id == current_user.id))
+    db.execute(
+        delete(Friendship).where(
+            (Friendship.user_low_id == current_user.id)
+            | (Friendship.user_high_id == current_user.id)
+        )
+    )
+    db.execute(
+        delete(UserBlock).where(
+            (UserBlock.blocker_id == current_user.id)
+            | (UserBlock.blocked_id == current_user.id)
+        )
+    )
+    db.execute(delete(Report).where(Report.reporter_id == current_user.id))
     db.execute(
         delete(SubjectDocument).where(SubjectDocument.owner_id == current_user.id),
     )
@@ -473,6 +501,8 @@ def delete_my_account(
         ),
     )
     db.execute(delete(Subject).where(Subject.user_id == current_user.id))
+    db.execute(delete(Semester).where(Semester.user_id == current_user.id))
+    db.execute(delete(UserAvatar).where(UserAvatar.user_id == current_user.id))
     db.execute(delete(Deadline).where(Deadline.owner_id == current_user.id))
     db.execute(
         delete(EmailVerification).where(

@@ -237,6 +237,20 @@ function renderEditablePage(config) {
     });
 }
 
+// Course quizzes, midterms and finals that have a date, shaped like
+// deadlines so the calendar can draw both the same way.
+function courseAssessmentEvents() {
+    return subjects.flatMap((subject) => subject.assessments
+        .filter((assessment) => assessment.scheduled_date)
+        .map((assessment) => ({
+            title: `${subject.code || subject.name} ${assessment.title}`,
+            course: subject.name,
+            due_date: assessment.scheduled_date,
+            kind: assessment.assessment_type === "quiz" ? "quiz" : "exam",
+            completed: assessment.obtained_marks !== null,
+        })));
+}
+
 function renderCalendar() {
     const year = calendarMonth.getFullYear();
     const month = calendarMonth.getMonth();
@@ -246,7 +260,7 @@ function renderCalendar() {
         month: "long",
         year: "numeric",
     }).format(calendarMonth);
-    const monthItems = deadlines.filter((item) => {
+    const monthItems = [...deadlines, ...courseAssessmentEvents()].filter((item) => {
         const date = parseDate(item.due_date);
         return date.getFullYear() === year && date.getMonth() === month;
     });
@@ -489,7 +503,7 @@ function buildPageControls() {
         panelElement.before(buildFilter());
         syncFilterButtons();
     } else if (pageName === "calendar") {
-        subtitleElement.textContent = "Assignments, exams, and quizzes by due date.";
+        subtitleElement.textContent = "Assignments, plus quiz and exam dates from your courses.";
         countElement.before(buildCalendarControls());
     }
 }
@@ -503,7 +517,9 @@ async function loadPage() {
         const [profileResponse, deadlinesResponse, subjectsResponse] = await Promise.all([
             apiRequest("/api/auth/me"),
             apiRequest("/api/deadlines"),
-            EDITABLE_PAGES[pageName] ? apiRequest("/api/subjects") : Promise.resolve(null),
+            EDITABLE_PAGES[pageName] || pageName === "calendar"
+                ? apiRequest("/api/subjects")
+                : Promise.resolve(null),
         ]);
         if (!profileResponse.ok) throw new Error("Could not load your profile.");
         if (!deadlinesResponse.ok) throw new Error("Could not load your work.");

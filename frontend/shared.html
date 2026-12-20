@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shared Materials — Daymark</title>
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="social.css" />
+    <script src="config.js?v=3" defer></script>
+    <script src="shell.js" defer></script>
+    <script src="social-common.js" defer></script>
+    <script src="shared.js" defer></script>
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="sidebar"></aside>
+
+        <main class="main-content">
+            <header class="topbar"></header>
+
+            <div class="social-content">
+                <header class="page-header">
+                    <div>
+                        <h1>Shared Materials</h1>
+                        <p>Notes, past papers, and references shared by your friends and other students.</p>
+                    </div>
+                    <span id="result-count" class="badge">0 materials</span>
+                </header>
+
+                <p class="shared-intro">
+                    <span data-icon="share"></span>
+                    <span>To share your own files, open a course in <a href="library.html">My Library</a> and choose <strong>Share</strong>.</span>
+                </p>
+
+                <div id="page-message" class="page-message" role="status" aria-live="polite"></div>
+
+                <div class="social-tabs" role="tablist" aria-label="Which materials">
+                    <button type="button" role="tab" data-scope="everyone" aria-controls="shared-results">Everyone</button>
+                    <button type="button" role="tab" data-scope="friends" aria-controls="shared-results">From friends</button>
+                    <button type="button" role="tab" data-scope="saved" aria-controls="shared-results">Saved</button>
+                    <button type="button" role="tab" data-scope="mine" aria-controls="shared-results">Shared by me</button>
+                </div>
+
+                <form id="shared-filters" class="shared-filters" role="search">
+                    <div class="field">
+                        <label for="filter-q">Search</label>
+                        <input id="filter-q" type="search" maxlength="200" placeholder="Title, description, or course" />
+                    </div>
+                    <div class="field">
+                        <label for="filter-code">Course code</label>
+                        <input id="filter-code" type="text" maxlength="32" placeholder="e.g. CS 301" list="my-course-codes" />
+                        <datalist id="my-course-codes"></datalist>
+                    </div>
+                    <div class="field">
+                        <label for="filter-category">Category</label>
+                        <select id="filter-category">
+                            <option value="">All categories</option>
+                            <option value="lecture_notes">Lecture Notes</option>
+                            <option value="previous_exam_papers">Past Papers</option>
+                            <option value="assignments">Assignments</option>
+                            <option value="books_references">Books &amp; References</option>
+                            <option value="other_materials">Other</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="filter-sort">Sort by</label>
+                        <select id="filter-sort">
+                            <option value="newest">Newest</option>
+                            <option value="popular">Most liked</option>
+                        </select>
+                    </div>
+                </form>
+
+                <section id="shared-results" role="tabpanel" aria-live="polite">
+                    <div class="skeleton-list" aria-label="Loading"><span class="skeleton row"></span><span class="skeleton row"></span></div>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+
+</html>

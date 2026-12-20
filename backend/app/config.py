@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # Server-only key: a new "sb_secret_..." key or the legacy service_role key.
     supabase_secret_key: str | None = None
     supabase_storage_bucket: str = "subject-documents"
+    # Local development only: store uploads in this folder when Supabase is
+    # not configured (Docker Compose mounts a volume here).
+    local_storage_dir: str | None = None
     max_upload_size_bytes: int = Field(default=15_728_640, gt=0)
 
     model_config = SettingsConfigDict(

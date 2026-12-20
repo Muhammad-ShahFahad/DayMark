@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="courses.css" />
-    <script src="config.js?v=2" defer></script>
+    <script src="config.js?v=3" defer></script>
     <script src="shell.js" defer></script>
     <script src="courses.js" defer></script>
 </head>
@@ -27,7 +27,7 @@
                 <header class="page-header">
                     <div>
                         <h1>My Courses</h1>
-                        <p>Set up quizzes, midterms, and finals, then add marks as they come in.</p>
+                        <p>Set up quizzes, midterms, and finals, add their dates to your calendar, then add marks as they come in. When a semester ends, mark it completed to move it to <a href="past-semesters.html">Past Semesters</a>.</p>
                     </div>
                 </header>
 
@@ -46,6 +46,14 @@
                             <label for="subject-name">Course name</label>
                             <input id="subject-name" name="name" type="text" maxlength="120"
                                 placeholder="e.g. Introduction to Biology" required />
+                        </div>
+
+                        <div class="field">
+                            <label for="subject-semester">Semester</label>
+                            <input id="subject-semester" name="semester" type="text" maxlength="60"
+                                placeholder="e.g. Fall 2026" list="semester-options" required
+                                title="Pick a current semester or type a new one" />
+                            <datalist id="semester-options"></datalist>
                         </div>
 
                         <div class="field">

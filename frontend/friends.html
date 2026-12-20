@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Friends — Daymark</title>
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="social.css" />
+    <script src="config.js?v=3" defer></script>
+    <script src="shell.js" defer></script>
+    <script src="social-common.js" defer></script>
+    <script src="friends.js" defer></script>
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="sidebar"></aside>
+
+        <main class="main-content">
+            <header class="topbar"></header>
+
+            <div class="social-content">
+                <header class="page-header">
+                    <div>
+                        <h1>Friends</h1>
+                        <p>Connect with classmates to share study material.</p>
+                    </div>
+                </header>
+
+                <div id="page-message" class="page-message" role="status" aria-live="polite"></div>
+
+                <div class="social-tabs" role="tablist" aria-label="Friends sections">
+                    <button id="tab-friends" type="button" role="tab" data-tab="friends" aria-controls="panel">
+                        My friends <span id="count-friends" class="tab-count">0</span>
+                    </button>
+                    <button id="tab-requests" type="button" role="tab" data-tab="requests" aria-controls="panel">
+                        Requests <span id="count-requests" class="tab-count">0</span>
+                    </button>
+                    <button id="tab-find" type="button" role="tab" data-tab="find" aria-controls="panel">
+                        Find people
+                    </button>
+                    <button id="tab-blocked" type="button" role="tab" data-tab="blocked" aria-controls="panel">
+                        Blocked
+                    </button>
+                </div>
+
+                <section id="panel" role="tabpanel" aria-live="polite">
+                    <div class="skeleton-list" aria-label="Loading"><span class="skeleton row"></span><span class="skeleton row"></span></div>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+
+</html>

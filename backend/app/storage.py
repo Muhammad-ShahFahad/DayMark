@@ -1,12 +1,20 @@
-"""Private file storage in a Supabase Storage bucket.
+"""Private file storage: a Supabase Storage bucket, or a local folder.
 
-Files never touch the server's disk, so they survive Render redeploys and
-restarts. The bucket must be private: only this backend (holding the secret
-key) can read it, and it checks ownership before returning any file.
+In production (Render) files live in Supabase, never on the server's disk, so
+they survive redeploys and restarts. The bucket must be private: only this
+backend (holding the secret key) can read it, and it checks ownership before
+returning any file.
+
+For local development without Supabase (the Docker Compose setup), set
+LOCAL_STORAGE_DIR to a folder on a persistent volume. Supabase wins whenever
+it is configured, so a stray LOCAL_STORAGE_DIR cannot divert production files.
 """
 
 import logging
+import os
 import re
+import uuid
+from pathlib import Path
 from urllib.parse import quote
 
 import httpx
@@ -29,12 +37,67 @@ class StorageNotConfiguredError(StorageError):
     """SUPABASE_URL or SUPABASE_SECRET_KEY is missing."""
 
 
-def is_configured() -> bool:
+def _supabase_configured() -> bool:
     return bool(settings.supabase_url and settings.supabase_secret_key)
 
 
+def _local_dir() -> Path | None:
+    """The local storage folder, used only when Supabase is not configured."""
+    if _supabase_configured() or not settings.local_storage_dir:
+        return None
+    return Path(settings.local_storage_dir)
+
+
+def is_configured() -> bool:
+    return _supabase_configured() or bool(settings.local_storage_dir)
+
+
+def _local_path(folder: Path, storage_key: str) -> Path:
+    # The key pattern allows no path separators, so a key cannot leave the folder.
+    if not _STORAGE_KEY_PATTERN.fullmatch(storage_key) or storage_key in {".", ".."}:
+        raise StorageError("Invalid storage key.")
+    return folder / storage_key
+
+
+def _local_upload(folder: Path, storage_key: str, content: bytes) -> None:
+    target = _local_path(folder, storage_key)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            # Matches Supabase's x-upsert: false.
+            raise StorageError("A file with this key already exists.")
+        # Write to a temporary name first so a crash never leaves half a file.
+        temporary = folder / f".{uuid.uuid4().hex}.part"
+        temporary.write_bytes(content)
+        os.replace(temporary, target)
+    except OSError as exc:
+        logger.exception("Could not write %s to local storage.", storage_key)
+        raise StorageError("Could not save the file to local storage.") from exc
+
+
+def _local_download(folder: Path, storage_key: str) -> bytes | None:
+    try:
+        return _local_path(folder, storage_key).read_bytes()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        logger.exception("Could not read %s from local storage.", storage_key)
+        raise StorageError("Could not read the file from local storage.") from exc
+
+
+def _local_delete(folder: Path, storage_keys: list[str]) -> list[str]:
+    failed = []
+    for key in storage_keys:
+        try:
+            _local_path(folder, key).unlink(missing_ok=True)
+        except (OSError, StorageError):
+            logger.exception("Could not delete %s from local storage.", key)
+            failed.append(key)
+    return failed
+
+
 def _base_url() -> str:
-    if not is_configured():
+    if not _supabase_configured():
         raise StorageNotConfiguredError("Supabase Storage is not configured.")
     return f"{settings.supabase_url.rstrip('/')}/storage/v1/object"
 
@@ -70,6 +133,10 @@ def _is_not_found(response: httpx.Response) -> bool:
 
 
 def upload_object(storage_key: str, content: bytes, content_type: str) -> None:
+    folder = _local_dir()
+    if folder is not None:
+        _local_upload(folder, storage_key, content)
+        return
     url = _object_url(storage_key)
     try:
         response = _client.post(
@@ -94,6 +161,9 @@ def upload_object(storage_key: str, content: bytes, content_type: str) -> None:
 
 def download_object(storage_key: str) -> bytes | None:
     """Return the object's bytes, or None if it does not exist."""
+    folder = _local_dir()
+    if folder is not None:
+        return _local_download(folder, storage_key)
     url = _object_url(storage_key)
     try:
         response = _client.get(url, headers=_headers())
@@ -118,6 +188,9 @@ def delete_objects(storage_keys: list[str]) -> list[str]:
     """
     if not storage_keys:
         return []
+    folder = _local_dir()
+    if folder is not None:
+        return _local_delete(folder, storage_keys)
     valid_keys = [key for key in storage_keys if _STORAGE_KEY_PATTERN.fullmatch(key)]
     failed = [key for key in storage_keys if key not in valid_keys]
     if not valid_keys:

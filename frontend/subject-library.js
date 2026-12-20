@@ -98,6 +98,12 @@ function renderDocument(item, archived) {
     category.className = "document-badge";
     category.textContent = categories[item.category] || categories.other_materials;
     badges.append(category);
+    if (item.visibility && item.visibility !== "private") {
+        const shared = document.createElement("span");
+        shared.className = "document-badge shared";
+        shared.textContent = item.visibility === "public" ? "Shared with everyone" : "Shared with friends";
+        badges.append(shared);
+    }
     if (item.folder) {
         const folder = document.createElement("span");
         folder.className = "document-badge";
@@ -119,6 +125,10 @@ function renderDocument(item, archived) {
     actions.append(
         createActionButton("Preview", () => previewFile(item)),
         createActionButton("Download", () => downloadFile(item)),
+        createActionButton(item.visibility && item.visibility !== "private" ? "Sharing" : "Share", () => {
+            openEditDialog(item);
+            document.querySelector("#edit-document-visibility").focus();
+        }),
         createActionButton("Edit", () => openEditDialog(item)),
         createActionButton(archived ? "Restore" : "Archive", () =>
             toggleArchive(item, !archived),
@@ -199,8 +209,21 @@ async function loadSubject() {
     document.querySelector("#breadcrumb-subject").textContent = subject.name;
     document.querySelector("#subject-name").textContent = subject.name;
     document.querySelector("#subject-description").textContent =
-        [subject.code, subject.description].filter(Boolean).join(" · ") ||
+        [subject.code, subject.semester_name, subject.description].filter(Boolean).join(" · ") ||
         "Your notes and resources for this subject.";
+    if (subject.semester_completed) {
+        // Past courses are reached from Past Semesters, so lead back there.
+        const back = document.querySelector(".library-back-link");
+        if (back) {
+            back.href = "past-semesters.html";
+            back.textContent = "Past Semesters";
+        }
+        const crumb = document.querySelector(".breadcrumb a");
+        if (crumb) {
+            crumb.href = "past-semesters.html";
+            crumb.textContent = "Past Semesters";
+        }
+    }
     document.querySelector("#recent-material").textContent =
         subject.recent_material || "No materials yet";
     document.querySelector("#document-count").textContent = subject.document_count;
@@ -232,6 +255,7 @@ function openEditDialog(item) {
         item.description || "";
     document.querySelector("#edit-document-category").value = item.category;
     document.querySelector("#edit-document-folder").value = item.folder || "";
+    document.querySelector("#edit-document-visibility").value = item.visibility || "private";
     editDialog.showModal();
 }
 
@@ -244,6 +268,7 @@ editForm.addEventListener("submit", async (event) => {
             document.querySelector("#edit-document-description").value.trim() || null,
         category: document.querySelector("#edit-document-category").value,
         folder: document.querySelector("#edit-document-folder").value.trim() || null,
+        visibility: document.querySelector("#edit-document-visibility").value,
     };
     try {
         const response = await apiRequest(
@@ -255,7 +280,11 @@ editForm.addEventListener("submit", async (event) => {
         }
         editDialog.close();
         await refreshLibrary();
-        pageMessage.textContent = "Material updated.";
+        pageMessage.textContent = {
+            private: "Material updated. Only you can see it.",
+            friends: "Material updated and shared with your friends.",
+            public: "Material updated and shared with everyone on Daymark.",
+        }[payload.visibility];
     } catch (error) {
         pageMessage.textContent = error.message || "Could not update material.";
     }

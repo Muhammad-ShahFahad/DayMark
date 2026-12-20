@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     JSON,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -47,6 +48,129 @@ class User(Base):
         Boolean,
         default=False,
         server_default="false",
+        nullable=False,
+    )
+
+    # Public profile. The username is assigned on first use of a social
+    # feature (see app.social.ensure_username), so older accounts need no
+    # backfill. Email is never shown to other students.
+    username: Mapped[str | None] = mapped_column(
+        String(30),
+        unique=True,
+        index=True,
+        nullable=True,
+    )
+    bio: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    university: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    program: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # "public": anyone signed in sees the full profile; "friends": others
+    # see only the name, username and university.
+    profile_visibility: Mapped[str] = mapped_column(
+        String(20),
+        default="public",
+        server_default="public",
+        nullable=False,
+    )
+
+
+class Friendship(Base):
+    """One row per pair of students, whoever asked first.
+
+    The pair is stored lowest id first so the unique constraint also stops a
+    second request in the opposite direction.
+    """
+
+    __tablename__ = "friendships"
+    __table_args__ = (
+        UniqueConstraint("user_low_id", "user_high_id", name="uq_friendships_pair"),
+        CheckConstraint("user_low_id < user_high_id", name="ck_friendships_order"),
+        CheckConstraint(
+            "status IN ('pending', 'accepted')",
+            name="ck_friendships_status_valid",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_low_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    user_high_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    requester_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+
+class UserBlock(Base):
+    __tablename__ = "user_blocks"
+    __table_args__ = (
+        UniqueConstraint("blocker_id", "blocked_id", name="uq_user_blocks_pair"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    blocker_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    blocked_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
+class Report(Base):
+    """A student flagging another student or a shared document for review."""
+
+    __tablename__ = "reports"
+    __table_args__ = (
+        CheckConstraint(
+            "target_type IN ('user', 'document')",
+            name="ck_reports_target_type_valid",
+        ),
+        CheckConstraint(
+            "status IN ('open', 'reviewed', 'dismissed')",
+            name="ck_reports_status_valid",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    reporter_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    target_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    # No foreign key: the report must outlive a deleted user or document.
+    target_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    reason: Mapped[str] = mapped_column(String(40), nullable=False)
+    details: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
         nullable=False,
     )
 
@@ -107,6 +231,35 @@ class Deadline(Base):
     )
 
 
+class Semester(Base):
+    """A student's term, such as "Fall 2026", grouping their courses."""
+
+    __tablename__ = "semesters"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    is_completed: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="false",
+        nullable=False,
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
 class Subject(Base):
     __tablename__ = "subjects"
     __table_args__ = (
@@ -128,6 +281,13 @@ class Subject(Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Null for courses created before semesters existed. Courses in a
+    # completed semester move out of the current pages into Past Semesters.
+    semester_id: Mapped[int | None] = mapped_column(
+        ForeignKey("semesters.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
     expected_quiz_count: Mapped[int] = mapped_column(
         Integer,
         default=0,
@@ -170,6 +330,15 @@ class SubjectDocument(Base):
     is_archived: Mapped[bool] = mapped_column(
         Boolean,
         default=False,
+        nullable=False,
+    )
+    # Who else can open this document: "private" (only the owner),
+    # "friends", or "public" (every signed-in student).
+    visibility: Mapped[str] = mapped_column(
+        String(20),
+        default="private",
+        server_default="private",
+        index=True,
         nullable=False,
     )
     processing_status: Mapped[str] = mapped_column(
@@ -337,8 +506,81 @@ class SubjectAssessment(Base):
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     max_marks: Mapped[float] = mapped_column(Float, nullable=False)
     obtained_marks: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # When the quiz or exam takes place; shown on the calendar. Optional
+    # because students often learn the date after creating the course.
+    scheduled_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
+class DocumentLike(Base):
+    __tablename__ = "document_likes"
+    __table_args__ = (
+        UniqueConstraint("document_id", "user_id", name="uq_document_likes_pair"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("subject_documents.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
+class SavedDocument(Base):
+    """A shared document a student bookmarked; the file is not copied."""
+
+    __tablename__ = "saved_documents"
+    __table_args__ = (
+        UniqueConstraint("document_id", "user_id", name="uq_saved_documents_pair"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("subject_documents.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
+class UserAvatar(Base):
+    """A student's profile picture: a 256x256 JPEG re-encoded on upload.
+
+    Kept in its own table so loading a User never loads the image bytes.
+    """
+
+    __tablename__ = "user_avatars"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    image: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,

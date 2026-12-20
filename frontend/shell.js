@@ -33,6 +33,16 @@ const ICON_PATHS = {
     file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h6M8 13h8M8 17h8"/>',
     upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
     lightbulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5a6 6 0 1 0-9 0c.8.8 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+    userPlus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+    heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
+    bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/>',
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+    ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+    archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
 };
 
 function uiIcon(name) {
@@ -82,11 +92,17 @@ function uiEmptyState({ title, text = "", icon = "file", action = null, classNam
             ["assignments.html", "Assignments", "assignment"],
             ["examinations.html", "Examinations", "exam"],
             ["study-plans.html", "Study Plans", "plan"],
+            ["past-semesters.html", "Past Semesters", "archive"],
         ]],
         ["Study", [
             ["library.html", "My Library", "library"],
             ["assistant.html", "AI Assistant", "sparkles"],
             ["chat-history.html", "Chat History", "history"],
+        ]],
+        ["Community", [
+            ["friends.html", "Friends", "users"],
+            ["shared.html", "Shared Materials", "share"],
+            ["profile.html", "My Profile", "user"],
         ]],
         ["Insights", [
             ["performance.html", "Performance", "chart"],
@@ -132,6 +148,7 @@ function uiEmptyState({ title, text = "", icon = "file", action = null, classNam
                     <span data-icon="chevrons"></span>
                 </button>
                 <div id="profile-dropdown" class="profile-dropdown">
+                    <a class="profile-account" href="profile.html"><span data-icon="user"></span>My profile</a>
                     <a class="profile-account" href="account.html"><span data-icon="user"></span>Account settings</a>
                     <button class="profile-logout" type="button"><span data-icon="logout"></span>Log out</button>
                 </div>
@@ -204,4 +221,53 @@ function uiEmptyState({ title, text = "", icon = "file", action = null, classNam
         sessionStorage.removeItem("access_token");
         window.location.replace("login.html");
     });
+
+    refreshSidebarAvatar();
+
+    // Show how many friend requests are waiting next to "Friends".
+    const token = sessionStorage.getItem("access_token");
+    const friendsLink = sidebar.querySelector('a[href="friends.html"]');
+    if (token && friendsLink && window.APP_CONFIG) {
+        fetch(`${window.APP_CONFIG.API_BASE_URL}/api/social/friends/requests/count`, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((result) => {
+                if (!result || !result.incoming) return;
+                const badge = document.createElement("span");
+                badge.className = "nav-badge";
+                badge.textContent = result.incoming > 99 ? "99+" : String(result.incoming);
+                badge.setAttribute("aria-label", `${result.incoming} friend request${result.incoming === 1 ? "" : "s"} waiting`);
+                friendsLink.append(badge);
+            })
+            .catch(() => {});
+    }
 })();
+
+// Shows the student's profile picture in the sidebar account menu, or their
+// initial when they have none. Called again after the picture changes.
+function refreshSidebarAvatar() {
+    const token = sessionStorage.getItem("access_token");
+    const holder = document.querySelector(".profile-menu-button .avatar");
+    if (!token || !holder || !window.APP_CONFIG) return;
+    const base = window.APP_CONFIG.API_BASE_URL;
+    const headers = { Authorization: `Bearer ${token}` };
+    fetch(`${base}/api/social/profile`, { headers })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((profile) => {
+            holder.querySelector("img")?.remove();
+            holder.classList.remove("has-image");
+            if (!profile || !profile.avatar_url) return null;
+            return fetch(`${base}${profile.avatar_url}`, { headers })
+                .then((response) => (response.ok ? response.blob() : null))
+                .then((blob) => {
+                    if (!blob) return;
+                    const image = document.createElement("img");
+                    image.src = URL.createObjectURL(blob);
+                    image.alt = "";
+                    holder.append(image);
+                    holder.classList.add("has-image");
+                });
+        })
+        .catch(() => {});
+}

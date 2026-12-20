@@ -84,19 +84,19 @@ class SubjectLibraryTests(unittest.TestCase):
         self.db.add(document)
         self.db.commit()
 
-        result = library.list_library(self.db, self.owner)
+        result = library.list_library(db=self.db, current_user=self.owner)
         by_id = {subject.id: subject for subject in result}
 
         self.assertEqual(by_id[self.subject.id].document_count, 1)
         self.assertEqual(by_id[self.subject.id].note_count, 1)
         self.assertEqual(by_id[self.subject.id].recent_material, "Normalization notes")
         self.assertNotIn(self.private_subject.id, by_id)
-        other_subjects = library.list_library(self.db, self.other)
+        other_subjects = library.list_library(db=self.db, current_user=self.other)
         self.assertEqual([subject.id for subject in other_subjects], [self.private_subject.id])
 
     def test_library_summary_is_cached_until_a_write_clears_it(self):
         with patch.object(cache, "redis_client", FakeRedis()) as redis:
-            first = library.list_library(self.db, self.owner)
+            first = library.list_library(db=self.db, current_user=self.owner)
             self.assertIn(cache.user_cache_key("library", self.owner.id), redis.values)
 
             # A change made behind the API is not seen: the summary is cached.
@@ -115,7 +115,7 @@ class SubjectLibraryTests(unittest.TestCase):
                 )
             )
             self.db.commit()
-            cached = library.list_library(self.db, self.owner)
+            cached = library.list_library(db=self.db, current_user=self.owner)
             self.assertEqual(
                 [item.model_dump() for item in cached],
                 [item.model_dump() for item in first],

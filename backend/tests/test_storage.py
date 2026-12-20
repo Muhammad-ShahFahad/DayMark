@@ -95,3 +95,60 @@ class SupabaseStorageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LocalStorageTests(unittest.TestCase):
+    """LOCAL_STORAGE_DIR, used by Docker Compose when Supabase is not set."""
+
+    def setUp(self):
+        import tempfile
+
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.patches = [
+            patch.object(storage.settings, "supabase_url", None),
+            patch.object(storage.settings, "supabase_secret_key", None),
+            patch.object(storage.settings, "local_storage_dir", self.temp_dir.name),
+        ]
+        for active in self.patches:
+            active.start()
+
+    def tearDown(self):
+        for active in self.patches:
+            active.stop()
+        self.temp_dir.cleanup()
+
+    def test_upload_download_delete_round_trip(self):
+        self.assertTrue(storage.is_configured())
+        storage.upload_object("abc123.pdf", b"%PDF-1.4 hello", "application/pdf")
+        self.assertEqual(storage.download_object("abc123.pdf"), b"%PDF-1.4 hello")
+        self.assertEqual(storage.delete_objects(["abc123.pdf", "missing.pdf"]), [])
+        self.assertIsNone(storage.download_object("abc123.pdf"))
+
+    def test_existing_key_is_not_overwritten(self):
+        storage.upload_object("same.txt", b"first", "text/plain")
+        with self.assertRaises(storage.StorageError):
+            storage.upload_object("same.txt", b"second", "text/plain")
+        self.assertEqual(storage.download_object("same.txt"), b"first")
+
+    def test_keys_cannot_escape_the_folder(self):
+        for key in ("../secret.txt", "..", "a/b.txt", "..\\x.txt"):
+            with self.assertRaises(storage.StorageError):
+                storage.upload_object(key, b"x", "text/plain")
+        self.assertEqual(storage.delete_objects(["../secret.txt"]), ["../secret.txt"])
+
+    def test_supabase_takes_priority_when_configured(self):
+        with (
+            patch.object(storage.settings, "supabase_url", "https://proj.supabase.co"),
+            patch.object(storage.settings, "supabase_secret_key", "sb_secret_abc"),
+            patch.object(
+                storage,
+                "_client",
+                httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, json={}))),
+            ),
+        ):
+            storage.upload_object("remote.txt", b"x", "text/plain")
+        self.assertIsNone(storage.download_object("remote.txt"))
+
+    def test_not_configured_without_either(self):
+        with patch.object(storage.settings, "local_storage_dir", None):
+            self.assertFalse(storage.is_configured())

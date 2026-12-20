@@ -1,4 +1,11 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+    model_validator,
+)
 from datetime import date, datetime
 from typing import Literal
 
@@ -142,8 +149,10 @@ class SubjectCreate(BaseModel):
     quizzes: list[QuizPlan] = Field(default_factory=list, max_length=50)
     midterm_max_marks: float = Field(gt=0)
     final_max_marks: float = Field(gt=0)
+    # The semester's name, e.g. "Fall 2026". It is created if it does not exist.
+    semester: str = Field(min_length=1, max_length=60)
 
-    @field_validator("name", mode="before")
+    @field_validator("name", "semester", mode="before")
     @classmethod
     def strip_name(cls, value: object) -> object:
         return _strip_name(value)
@@ -162,6 +171,7 @@ class SubjectAssessmentResponse(BaseModel):
     title: str
     max_marks: float
     obtained_marks: float | None
+    scheduled_date: date | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -174,12 +184,76 @@ class SubjectResponse(BaseModel):
     expected_quiz_count: int
     total_max_marks: float
     assessments: list[SubjectAssessmentResponse]
+    semester_id: int | None = None
+    semester_name: str | None = None
+    semester_completed: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
 
-class AssessmentScoreUpdate(BaseModel):
-    obtained_marks: float | None = Field(ge=0)
+class SubjectUpdate(BaseModel):
+    """Move a course to another semester (created if it does not exist)."""
+
+    semester: str = Field(min_length=1, max_length=60)
+
+    @field_validator("semester", mode="before")
+    @classmethod
+    def strip_semester(cls, value: object) -> object:
+        return _strip_name(value)
+
+
+class SemesterResponse(BaseModel):
+    id: int
+    name: str
+    is_completed: bool
+    completed_at: datetime | None
+    created_at: datetime
+    course_count: int = 0
+
+
+class SemesterUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    is_completed: bool | None = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def strip_semester_name(cls, value: object) -> object:
+        return _strip_name(value)
+
+
+class SharingUpdate(BaseModel):
+    visibility: Literal["private", "friends", "public"]
+
+
+class SharingResult(BaseModel):
+    updated: int
+
+
+class PastCourse(SubjectResponse):
+    document_count: int
+    shared_document_count: int
+    earned_marks: float
+    graded_max_marks: float
+
+
+class PastSemester(BaseModel):
+    id: int
+    name: str
+    completed_at: datetime | None
+    courses: list[PastCourse]
+
+
+class AssessmentUpdate(BaseModel):
+    """Only the fields sent are changed; send null to clear one."""
+
+    obtained_marks: float | None = Field(default=None, ge=0)
+    scheduled_date: date | None = None
+
+    @model_validator(mode="after")
+    def require_a_field(self) -> "AssessmentUpdate":
+        if not self.model_fields_set:
+            raise ValueError("Send obtained_marks or scheduled_date.")
+        return self
 
 
 DocumentCategory = Literal[
@@ -203,6 +277,7 @@ class SubjectDocumentResponse(BaseModel):
     category: DocumentCategory
     folder: str | None
     is_archived: bool
+    visibility: Literal["private", "friends", "public"] = "private"
     processing_status: Literal["queued", "ready", "failed"]
     uploaded_at: datetime
     updated_at: datetime
@@ -216,6 +291,7 @@ class SubjectDocumentUpdate(BaseModel):
     category: DocumentCategory | None = None
     folder: str | None = Field(default=None, max_length=100)
     is_archived: bool | None = None
+    visibility: Literal["private", "friends", "public"] | None = None
 
     @field_validator("title", "description", "folder", mode="before")
     @classmethod
@@ -235,6 +311,8 @@ class SubjectLibrarySummary(BaseModel):
     recent_material: str | None
     last_activity: datetime | None
     assessment_progress: float | None
+    semester_name: str | None = None
+    semester_completed: bool = False
 
 
 ChatAction = Literal[
@@ -315,3 +393,175 @@ class PersistentChatTurnResponse(BaseModel):
     user_message: ChatMessageResponse
     assistant_message: ChatMessageResponse
     artifact: GeneratedArtifactResponse | None = None
+
+
+# --- Profiles, friends, and sharing -------------------------------------
+
+USERNAME_PATTERN = r"^[a-z0-9_]{3,30}$"
+
+Relationship = Literal[
+    "self",
+    "friends",
+    "request_sent",
+    "request_received",
+    "none",
+    "blocked",
+]
+DocumentVisibility = Literal["private", "friends", "public"]
+ReportReason = Literal[
+    "spam",
+    "harassment",
+    "inappropriate",
+    "copyright",
+    "cheating",
+    "other",
+]
+
+
+def _strip_to_none(value: object) -> object:
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
+
+
+class MyProfileResponse(BaseModel):
+    username: str
+    full_name: str
+    bio: str | None
+    university: str | None
+    program: str | None
+    profile_visibility: Literal["public", "friends"]
+    avatar_url: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ProfileUpdate(BaseModel):
+    """Only the fields sent are changed; send null to clear bio/university/program."""
+
+    username: str | None = Field(default=None, pattern=USERNAME_PATTERN)
+    bio: str | None = Field(default=None, max_length=300)
+    university: str | None = Field(default=None, max_length=120)
+    program: str | None = Field(default=None, max_length=120)
+    profile_visibility: Literal["public", "friends"] | None = None
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def normalize_username(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lstrip("@").lower()
+        return value
+
+    @field_validator("bio", "university", "program", mode="before")
+    @classmethod
+    def strip_text(cls, value: object) -> object:
+        return _strip_to_none(value)
+
+
+class PersonSummary(BaseModel):
+    username: str
+    full_name: str
+    university: str | None
+    relationship: Relationship
+    mutual_friend_count: int = 0
+    reason: str | None = None
+    avatar_url: str | None = None
+
+
+class ProfileCourse(BaseModel):
+    name: str
+    code: str | None
+
+
+class SharedDocumentOwner(BaseModel):
+    username: str
+    full_name: str
+    avatar_url: str | None = None
+
+
+class SharedDocumentResponse(BaseModel):
+    id: int
+    title: str
+    description: str | None
+    category: DocumentCategory
+    file_type: str
+    file_size: int
+    original_filename: str
+    visibility: DocumentVisibility
+    uploaded_at: datetime
+    course_name: str
+    course_code: str | None
+    owner: SharedDocumentOwner
+    like_count: int
+    liked_by_me: bool
+    saved_by_me: bool
+    is_mine: bool
+    semester_name: str | None = None
+
+
+class ProfileView(BaseModel):
+    username: str
+    full_name: str
+    university: str | None
+    relationship: Relationship
+    # False when the profile is friends-only and the viewer is not a friend:
+    # then bio, program, courses and friends are left out.
+    full_view: bool
+    avatar_url: str | None = None
+    bio: str | None = None
+    program: str | None = None
+    friend_count: int
+    mutual_friend_count: int
+    courses: list[ProfileCourse] = Field(default_factory=list)
+    shared_documents: list[SharedDocumentResponse] = Field(default_factory=list)
+
+
+class FriendRequestCreate(BaseModel):
+    username: str = Field(min_length=1, max_length=31)
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def normalize_username(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lstrip("@").lower()
+        return value
+
+
+class FriendRequestResult(BaseModel):
+    relationship: Relationship
+
+
+class FriendRequestsResponse(BaseModel):
+    incoming: list[PersonSummary]
+    outgoing: list[PersonSummary]
+
+
+class BlockCreate(FriendRequestCreate):
+    pass
+
+
+class ReportCreate(BaseModel):
+    target_type: Literal["user", "document"]
+    # A username for a user, a document id for a document.
+    target: str = Field(min_length=1, max_length=31)
+    reason: ReportReason
+    details: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("target", mode="before")
+    @classmethod
+    def normalize_target(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lstrip("@").lower()
+        if isinstance(value, int):
+            return str(value)
+        return value
+
+    @field_validator("details", mode="before")
+    @classmethod
+    def strip_details(cls, value: object) -> object:
+        return _strip_to_none(value)
+
+
+class SharedDocumentPage(BaseModel):
+    items: list[SharedDocumentResponse]
+    total: int

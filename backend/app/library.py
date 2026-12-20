@@ -39,7 +39,10 @@ from app.rate_limit import HOUR, limit_by_user
 from app.models import (
     ChatConversation,
     ChatMessage,
+    DocumentLike,
     GeneratedArtifact,
+    SavedDocument,
+    Semester,
     Subject,
     SubjectAssessment,
     SubjectDocument,
@@ -128,6 +131,20 @@ def storage_unavailable(detail: str) -> HTTPException:
     )
 
 
+def delete_document_reactions(db: Session, document_ids) -> None:
+    """Remove other students' likes and saves of documents being deleted.
+
+    PostgreSQL would cascade these, but SQLite (used locally) does not
+    enforce foreign keys, so they are removed explicitly.
+    """
+    db.execute(
+        DocumentLike.__table__.delete().where(DocumentLike.document_id.in_(document_ids))
+    )
+    db.execute(
+        SavedDocument.__table__.delete().where(SavedDocument.document_id.in_(document_ids))
+    )
+
+
 def delete_subject_data(
     db: Session,
     subject_id: int,
@@ -178,6 +195,13 @@ def delete_subject_data(
             SubjectDocumentChunk.subject_id == subject_id,
             SubjectDocumentChunk.owner_id == owner_id,
         )
+    )
+    delete_document_reactions(
+        db,
+        select(SubjectDocument.id).where(
+            SubjectDocument.subject_id == subject_id,
+            SubjectDocument.owner_id == owner_id,
+        ),
     )
     db.execute(
         SubjectDocument.__table__.delete().where(
@@ -356,8 +380,18 @@ def subject_library_summaries(
         for subject_id, total, graded in assessments
     }
 
+    semesters = {
+        semester.id: semester
+        for semester in db.scalars(
+            select(Semester).where(
+                Semester.id.in_({s.semester_id for s in subjects if s.semester_id})
+            )
+        )
+    }
+
     results = []
     for subject in subjects:
+        semester = semesters.get(subject.semester_id)
         document_count, note_count, last_upload = stats_by_subject.get(
             subject.id,
             (0, 0, None),
@@ -374,6 +408,8 @@ def subject_library_summaries(
                 recent_material=recent.title if recent else None,
                 last_activity=last_upload or subject.created_at,
                 assessment_progress=progress_by_subject.get(subject.id),
+                semester_name=semester.name if semester else None,
+                semester_completed=semester.is_completed if semester else False,
             )
         )
     return results
@@ -381,10 +417,15 @@ def subject_library_summaries(
 
 @router.get("", response_model=list[SubjectLibrarySummary])
 def list_library(
+    include_completed: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return cached_library_summaries(db, current_user.id)
+    """Current courses' libraries; past semesters are listed separately."""
+    summaries = cached_library_summaries(db, current_user.id)
+    if include_completed:
+        return summaries
+    return [summary for summary in summaries if not summary.semester_completed]
 
 
 @router.get("/{subject_id}", response_model=SubjectLibrarySummary)
@@ -602,6 +643,11 @@ def update_document(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Document title cannot be empty.",
         )
+    if "visibility" in values and values["visibility"] is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Choose who can see this document.",
+        )
     if "category" in values and values["category"] not in DOCUMENT_CATEGORIES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -685,6 +731,7 @@ def delete_document(
             SubjectDocumentChunk.owner_id == current_user.id,
         )
     )
+    delete_document_reactions(db, [document.id])
     db.delete(document)
     db.commit()
     invalidate_user_cache(current_user.id, "library")

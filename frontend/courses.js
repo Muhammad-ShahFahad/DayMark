@@ -180,11 +180,66 @@ function createAssessmentRow(subject, assessment) {
         }
     });
 
-    row.append(name, maximum, scoreInput, saveButton);
+    row.append(name, maximum, createDateInput(subject, assessment), scoreInput, saveButton);
     return row;
 }
 
-function createSubjectCard(subject) {
+function formatLongDate(value) {
+    const [year, month, day] = value.split("-").map(Number);
+    return new Intl.DateTimeFormat(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+    }).format(new Date(year, month - 1, day));
+}
+
+// The date saves as soon as it is picked, so it shows on the calendar
+// without a separate save step. Clearing the field removes the date.
+function createDateInput(subject, assessment) {
+    const dateInput = document.createElement("input");
+    dateInput.className = "assessment-date-input";
+    dateInput.type = "date";
+    dateInput.value = assessment.scheduled_date || "";
+    dateInput.title = "Date of this assessment (shown on your calendar)";
+    dateInput.setAttribute("aria-label", `${assessment.title} date`);
+
+    dateInput.addEventListener("change", async () => {
+        const newDate = dateInput.value || null;
+        if (newDate === (assessment.scheduled_date || null)) return;
+
+        dateInput.disabled = true;
+        try {
+            const response = await apiRequest(
+                `/api/subjects/${subject.id}/assessments/${assessment.id}`,
+                {
+                    method: "PATCH",
+                    body: JSON.stringify({ scheduled_date: newDate }),
+                },
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    await getErrorMessage(response, "Could not save that date."),
+                );
+            }
+
+            assessment.scheduled_date = newDate;
+            pageMessage.textContent = newDate
+                ? `${subject.name} ${assessment.title} set for ${formatLongDate(newDate)}. It now shows on your calendar.`
+                : `Date removed for ${subject.name} ${assessment.title}.`;
+        } catch (error) {
+            dateInput.value = assessment.scheduled_date || "";
+            pageMessage.textContent = error.message;
+        } finally {
+            dateInput.disabled = false;
+        }
+    });
+
+    return dateInput;
+}
+
+function createSubjectCard(subject, { needsSemester = false } = {}) {
     const card = document.createElement("article");
     card.className = "subject-card";
 
@@ -242,6 +297,7 @@ function createSubjectCard(subject) {
     }
 
     titleGroup.append(links);
+    if (needsSemester) titleGroup.append(createSemesterPicker(subject));
     card.append(heading, assessmentList);
     return card;
 }
@@ -354,6 +410,7 @@ async function loadSubjects() {
     }
 
     const subjects = await response.json();
+    await loadSemesterOptions();
     subjectsList.replaceChildren();
 
     subjectCount.textContent =
@@ -361,17 +418,175 @@ async function loadSubjects() {
 
     if (subjects.length === 0) {
         subjectsList.append(uiEmptyState({
-            title: "No courses yet",
-            text: "Use the form above to set up your first course.",
+            title: "No current courses",
+            text: "Use the form above to set up a course. Finished semesters are in Past Semesters.",
             icon: "courses",
             className: "subjects-empty",
         }));
         return;
     }
 
+    // One group per semester, newest semester first; courses created before
+    // semesters existed go last until the student assigns them one.
+    const groups = new Map();
+    for (const semester of currentSemesters) groups.set(semester.id, { semester, courses: [] });
+    const unassigned = [];
     for (const subject of subjects) {
-        subjectsList.append(createSubjectCard(subject));
+        if (subject.semester_id && groups.has(subject.semester_id)) {
+            groups.get(subject.semester_id).courses.push(subject);
+        } else {
+            unassigned.push(subject);
+        }
     }
+
+    for (const { semester, courses } of groups.values()) {
+        if (courses.length) subjectsList.append(createSemesterGroup(semester, courses));
+    }
+    if (unassigned.length) subjectsList.append(createSemesterGroup(null, unassigned));
+}
+
+let currentSemesters = [];
+
+async function loadSemesterOptions() {
+    const response = await apiRequest("/api/semesters");
+    if (!response.ok) return;
+    currentSemesters = (await response.json()).filter((semester) => !semester.is_completed);
+    const options = document.querySelector("#semester-options");
+    options.replaceChildren(...currentSemesters.map((semester) => {
+        const option = document.createElement("option");
+        option.value = semester.name;
+        return option;
+    }));
+    const semesterInput = document.querySelector("#subject-semester");
+    if (!semesterInput.value && currentSemesters.length) {
+        semesterInput.value = currentSemesters[0].name;
+    }
+}
+
+function createSemesterGroup(semester, courses) {
+    const group = document.createElement("section");
+    group.className = "semester-group";
+
+    const header = document.createElement("header");
+    header.className = "semester-header";
+    const titleBox = document.createElement("div");
+    const title = document.createElement("h3");
+    title.textContent = semester ? semester.name : "No semester yet";
+    const detail = document.createElement("p");
+    detail.textContent = semester
+        ? `${courses.length} ${courses.length === 1 ? "course" : "courses"}`
+        : "Set a semester on each course below so it can be completed later.";
+    titleBox.append(title, detail);
+    header.append(titleBox);
+
+    if (semester) {
+        const complete = document.createElement("button");
+        complete.type = "button";
+        complete.className = "btn";
+        complete.append(uiIcon("check"), "Mark semester completed");
+        complete.addEventListener("click", () => completeSemester(semester));
+        header.append(complete);
+    }
+
+    group.append(header);
+    for (const subject of courses) {
+        group.append(createSubjectCard(subject, { needsSemester: !semester }));
+    }
+    return group;
+}
+
+function confirmCompletion(semester) {
+    return new Promise((resolve) => {
+        const dialog = document.createElement("dialog");
+        dialog.className = "delete-dialog";
+        dialog.setAttribute("aria-labelledby", "complete-semester-title");
+        dialog.innerHTML = `
+            <div class="delete-dialog-content">
+                <p class="eyebrow">COMPLETE SEMESTER</p>
+                <h2 id="complete-semester-title"></h2>
+                <p class="delete-dialog-description">Its courses, marks, and materials move to Past Semesters. Nothing is deleted, and you can reopen the semester at any time.</p>
+                <div class="delete-dialog-actions">
+                    <button class="cancel-button" type="button" value="cancel">Cancel</button>
+                    <button class="btn primary" type="button" value="confirm">Mark completed</button>
+                </div>
+            </div>`;
+        dialog.querySelector("h2").textContent = `Finish ${semester.name}?`;
+        const finish = (confirmed) => {
+            dialog.close();
+            dialog.remove();
+            resolve(confirmed);
+        };
+        dialog.querySelector('[value="cancel"]').addEventListener("click", () => finish(false));
+        dialog.querySelector('[value="confirm"]').addEventListener("click", () => finish(true));
+        dialog.addEventListener("cancel", (event) => {
+            event.preventDefault();
+            finish(false);
+        });
+        document.body.append(dialog);
+        dialog.showModal();
+    });
+}
+
+async function completeSemester(semester) {
+    if (!(await confirmCompletion(semester))) return;
+    try {
+        const response = await apiRequest(`/api/semesters/${semester.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ is_completed: true }),
+        });
+        if (!response.ok) {
+            throw new Error(await getErrorMessage(response, "Could not complete the semester."));
+        }
+        pageMessage.innerHTML = "";
+        pageMessage.append(
+            `${semester.name} completed. Its courses and materials are now in `,
+            Object.assign(document.createElement("a"), {
+                href: "past-semesters.html",
+                textContent: "Past Semesters",
+            }),
+            ".",
+        );
+        document.querySelector("#subject-semester").value = "";
+        await loadSubjects();
+    } catch (error) {
+        pageMessage.textContent = error.message;
+    }
+}
+
+function createSemesterPicker(subject) {
+    const form = document.createElement("form");
+    form.className = "semester-picker";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = 60;
+    input.required = true;
+    input.placeholder = "e.g. Fall 2026";
+    input.setAttribute("list", "semester-options");
+    input.setAttribute("aria-label", `Semester for ${subject.name}`);
+    const save = document.createElement("button");
+    save.type = "submit";
+    save.className = "save-score-button";
+    save.textContent = "Set semester";
+    form.append(input, save);
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        save.disabled = true;
+        try {
+            const response = await apiRequest(`/api/subjects/${subject.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ semester: input.value.trim() }),
+            });
+            if (!response.ok) {
+                throw new Error(await getErrorMessage(response, "Could not set the semester."));
+            }
+            pageMessage.textContent = `${subject.name} added to ${input.value.trim()}.`;
+            await loadSubjects();
+        } catch (error) {
+            pageMessage.textContent = error.message;
+            save.disabled = false;
+        }
+    });
+    return form;
 }
 
 quizCountInput.addEventListener("input", addQuizMarkFields);
@@ -393,6 +608,7 @@ subjectForm.addEventListener("submit", async (event) => {
         })),
         midterm_max_marks: Number(formData.get("midterm_max_marks")),
         final_max_marks: Number(formData.get("final_max_marks")),
+        semester: formData.get("semester").trim(),
     };
 
     const submitButton = subjectForm.querySelector('button[type="submit"]');
@@ -411,10 +627,12 @@ subjectForm.addEventListener("submit", async (event) => {
             );
         }
 
+        const semesterName = subjectData.semester;
         subjectForm.reset();
+        document.querySelector("#subject-semester").value = semesterName;
         quizMarksFields.replaceChildren();
         pageMessage.textContent =
-            "Course created. You can enter marks as you receive them.";
+            "Course created. Add quiz and exam dates below to see them on your calendar, and enter marks as you receive them.";
         await loadSubjects();
     } catch (error) {
         pageMessage.textContent = error.message;

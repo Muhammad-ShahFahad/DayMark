@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="subject-library.css" />
-    <script src="config.js?v=2" defer></script>
+    <script src="config.js?v=3" defer></script>
     <script src="shell.js" defer></script>
     <script src="subject-library.js" defer></script>
 </head>
@@ -196,6 +196,17 @@
             <div class="field">
                 <label for="edit-document-folder">Folder</label>
                 <input id="edit-document-folder" type="text" maxlength="100" />
+            </div>
+            <div class="field">
+                <label for="edit-document-visibility">Who can see this</label>
+                <select id="edit-document-visibility" aria-describedby="edit-document-visibility-help">
+                    <option value="private">Only me</option>
+                    <option value="friends">My friends</option>
+                    <option value="public">Everyone on Daymark</option>
+                </select>
+                <p id="edit-document-visibility-help" class="field-help">
+                    Shared materials appear in Shared Materials and on your profile. Only share files you have the right to share.
+                </p>
             </div>
             <div class="edit-actions">
                 <button id="cancel-document-edit" class="cancel-button" type="button">Cancel</button>

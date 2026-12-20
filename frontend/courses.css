@@ -151,7 +151,7 @@
 
 .assessment-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 110px minmax(120px, 180px) 110px;
+    grid-template-columns: minmax(0, 1fr) 110px 150px minmax(120px, 180px) 110px;
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-5);
@@ -190,4 +190,46 @@
     .assessment-max {
         text-align: right;
     }
+}
+
+/* Semester groups */
+
+.semester-group {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.semester-group + .semester-group {
+    margin-top: var(--space-4);
+}
+
+.semester-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.semester-header h3 {
+    margin: 0;
+    font-size: var(--text-md);
+    font-weight: 600;
+}
+
+.semester-header p {
+    margin: 2px 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.semester-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.semester-picker input {
+    width: 180px;
 }
