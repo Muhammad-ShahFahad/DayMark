@@ -129,6 +129,9 @@ function renderDocument(item, archived) {
             openEditDialog(item);
             document.querySelector("#edit-document-visibility").focus();
         }),
+        ...(item.visibility && item.visibility !== "private"
+            ? [createActionButton("Unshare", () => unshareFile(item))]
+            : []),
         createActionButton("Edit", () => openEditDialog(item)),
         createActionButton(archived ? "Restore" : "Archive", () =>
             toggleArchive(item, !archived),
@@ -315,8 +318,42 @@ async function toggleArchive(document, isArchived) {
     }
 }
 
+async function unshareFile(document) {
+    const confirmed = await confirmDelete({
+        title: `Stop sharing “${document.title}”?`,
+        description: "Nobody else will be able to see or download it, including students who saved it. It stays in your library, and you can share it again later.",
+        confirmLabel: "Unshare",
+        eyebrow: "UNSHARE",
+    });
+    if (!confirmed) return;
+    try {
+        const response = await apiRequest(
+            `/api/library/${subjectId}/documents/${document.id}`,
+            { method: "PATCH", body: JSON.stringify({ visibility: "private" }) },
+        );
+        if (!response.ok) {
+            throw new Error(await errorMessage(response, "Could not unshare material."));
+        }
+        await refreshLibrary();
+        pageMessage.textContent = `“${document.title}” is no longer shared. Only you can see it.`;
+    } catch (error) {
+        pageMessage.textContent = error.message || "Could not unshare material.";
+    }
+}
+
 async function deleteFile(document) {
-    if (!window.confirm(`Permanently delete "${document.title}"?`)) return;
+    const shared = document.visibility && document.visibility !== "private";
+    const confirmed = await confirmDelete({
+        title: `Delete “${document.title}”?`,
+        description: shared
+            ? "The file and its extracted text will be permanently deleted. It is shared, so the students you shared it with will lose access too."
+            : "The file and its extracted text will be permanently deleted. This cannot be undone.",
+        confirmLabel: "Delete material",
+    });
+    if (!confirmed) {
+        pageMessage.textContent = `Delete cancelled. “${document.title}” was kept.`;
+        return;
+    }
     try {
         const response = await apiRequest(
             `/api/library/${subjectId}/documents/${document.id}`,
@@ -455,6 +492,8 @@ async function refreshLibrary() {
         const summary = await summaryResponse.json();
         document.querySelector("#document-count").textContent = summary.document_count;
         document.querySelector("#note-count").textContent = summary.note_count;
+        document.querySelector("#recent-material").textContent =
+            summary.recent_material || "No materials yet";
     } catch (error) {
         pageMessage.textContent = error.message || "Could not refresh library.";
     }

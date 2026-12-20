@@ -487,7 +487,9 @@ class SharedDocumentResponse(BaseModel):
     file_type: str
     file_size: int
     original_filename: str
-    visibility: DocumentVisibility
+    # Only the owner is told who a document is shared with; for everyone
+    # else this is None, so "friends only" versus "everyone" stays private.
+    visibility: DocumentVisibility | None = None
     uploaded_at: datetime
     course_name: str
     course_code: str | None

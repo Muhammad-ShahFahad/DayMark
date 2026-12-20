@@ -5,7 +5,7 @@ const semesterCount = document.querySelector("#semester-count");
 
 const VISIBILITY_OPTIONS = [
     ["", "Choose…"],
-    ["private", "Only me"],
+    ["private", "Only me (unshare)"],
     ["friends", "My friends"],
     ["public", "Everyone on Daymark"],
 ];
@@ -49,6 +49,15 @@ function sharingControl(label, path, describe, materialCount) {
             setPageMessage("Choose who can see the materials first.", true);
             select.focus();
             return;
+        }
+        if (select.value === "private") {
+            const confirmed = await confirmDelete({
+                title: `Unshare all materials in ${describe}?`,
+                description: "Nobody else will be able to see or download them, including students who saved them. They stay in your library, and you can share them again later.",
+                confirmLabel: "Unshare all",
+                eyebrow: "UNSHARE",
+            });
+            if (!confirmed) return;
         }
         apply.disabled = true;
         try {

@@ -114,7 +114,15 @@ async function setCompleted(item, completed) {
 }
 
 async function deleteItem(item) {
-    if (!window.confirm(`Delete “${item.title}”? This cannot be undone.`)) return;
+    const confirmed = await confirmDelete({
+        title: `Delete “${item.title}”?`,
+        description: `This ${item.kind} will be permanently deleted. This cannot be undone.`,
+        confirmLabel: `Delete ${item.kind}`,
+    });
+    if (!confirmed) {
+        setMessage(`Delete cancelled. “${item.title}” was kept.`);
+        return;
+    }
     try {
         const response = await apiRequest(`/api/deadlines/${item.id}`, { method: "DELETE" });
         if (!response.ok) throw new Error(await responseError(response, "Could not delete this item."));

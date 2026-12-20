@@ -360,6 +360,70 @@ class SocialApiTests(unittest.TestCase):
         self.assertEqual(self.feed_titles(self.ali, scope="saved"), [])
         self.assertIsNotNone(self.db.scalar(select(SavedDocument.id)))
 
+    def test_only_the_owner_is_told_who_a_document_is_shared_with(self):
+        self.make_friends(self.ali, self.sara)
+        friends_id = self.add_document(self.sara, "Friends notes", "friends")
+        self.add_document(self.sara, "Public notes", "public")
+        sara = self.username(self.sara)
+
+        for viewer in (self.ali, self.omar):
+            self.as_user(viewer)
+            feed = self.client.get("/api/shared/documents").json()["items"]
+            profile = self.client.get(f"/api/social/people/{sara}").json()["shared_documents"]
+            for item in feed + profile:
+                self.assertIsNone(item["visibility"], item["title"])
+        single = self.as_user(self.ali).get(f"/api/shared/documents/{friends_id}").json()
+        self.assertIsNone(single["visibility"])
+
+        own = self.as_user(self.sara).get("/api/shared/documents", params={"scope": "mine"}).json()
+        self.assertEqual(
+            {item["title"]: item["visibility"] for item in own["items"]},
+            {"Friends notes": "friends", "Public notes": "public"},
+        )
+
+    def test_owner_can_change_unshare_and_delete_from_shared(self):
+        self.make_friends(self.ali, self.sara)
+        document_id = self.add_document(self.sara, "Notes", "friends")
+
+        # Nobody else may change or delete it, and it looks missing to them.
+        for viewer in (self.ali, self.omar):
+            self.as_user(viewer)
+            self.assertEqual(
+                self.client.put(f"/api/shared/documents/{document_id}/visibility",
+                                json={"visibility": "private"}).status_code, 404)
+            self.assertEqual(self.client.delete(f"/api/shared/documents/{document_id}").status_code, 404)
+        self.assertEqual(self.feed_titles(self.ali), ["Notes"])
+
+        self.as_user(self.sara)
+        widened = self.client.put(f"/api/shared/documents/{document_id}/visibility",
+                                  json={"visibility": "public"})
+        self.assertEqual(widened.json(), {"visibility": "public"})
+        self.assertEqual(self.feed_titles(self.omar), ["Notes"])
+
+        self.as_user(self.sara).put(f"/api/shared/documents/{document_id}/visibility",
+                                    json={"visibility": "private"})
+        self.assertEqual(self.feed_titles(self.ali), [])
+        self.assertEqual(self.feed_titles(self.omar), [])
+        self.assertEqual(self.feed_titles(self.sara, scope="mine"), [])
+        # Unsharing keeps the file in Sara's library.
+        self.assertIsNotNone(self.db.get(SubjectDocument, document_id))
+        bad = self.as_user(self.sara).put(f"/api/shared/documents/{document_id}/visibility",
+                                          json={"visibility": "anyone"})
+        self.assertEqual(bad.status_code, 422)
+
+        self.as_user(self.sara).put(f"/api/shared/documents/{document_id}/visibility",
+                                    json={"visibility": "public"})
+        self.as_user(self.ali).post(f"/api/shared/documents/{document_id}/save")
+        with fake_storage() as stored:
+            stored.objects["Notes.txt"] = (b"hello", "text/plain")
+            deleted = self.as_user(self.sara).delete(f"/api/shared/documents/{document_id}")
+            self.assertEqual(deleted.status_code, 204, deleted.text)
+            self.assertNotIn("Notes.txt", stored.objects)
+        self.db.expire_all()
+        self.assertIsNone(self.db.get(SubjectDocument, document_id))
+        self.assertIsNone(self.db.scalar(select(SavedDocument.id)))
+        self.assertEqual(self.feed_titles(self.ali, scope="saved"), [])
+
     def test_profile_lists_only_documents_the_viewer_may_see(self):
         self.add_document(self.sara, "Friends notes", "friends")
         self.add_document(self.sara, "Public notes", "public")

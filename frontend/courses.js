@@ -10,23 +10,6 @@ const quizMarksFields = document.querySelector("#quiz-marks-fields");
 const subjectsList = document.querySelector("#subjects-list");
 const subjectCount = document.querySelector("#subject-count");
 
-const deleteSubjectDialog = document.querySelector("#delete-subject-dialog");
-const deleteSubjectDescription = document.querySelector(
-    "#delete-subject-description",
-);
-const subjectDeleteCountdown = document.querySelector(
-    "#subject-delete-countdown",
-);
-const confirmSubjectDeleteButton = document.querySelector(
-    "#confirm-subject-delete",
-);
-const cancelSubjectDeleteButton = document.querySelector(
-    "#cancel-subject-delete",
-);
-
-let subjectDeleteTimer = null;
-let finishSubjectDeletePrompt = null;
-
 function goToLogin() {
     sessionStorage.removeItem("access_token");
     window.location.replace("login.html");
@@ -302,66 +285,13 @@ function createSubjectCard(subject, { needsSemester = false } = {}) {
     return card;
 }
 
-function finishSubjectDeleteConfirmation(confirmed) {
-    if (subjectDeleteTimer !== null) {
-        window.clearInterval(subjectDeleteTimer);
-        subjectDeleteTimer = null;
-    }
-
-    if (deleteSubjectDialog.open) {
-        deleteSubjectDialog.close();
-    }
-
-    const finish = finishSubjectDeletePrompt;
-    finishSubjectDeletePrompt = null;
-
-    if (finish) {
-        finish(confirmed);
-    }
-}
-
-function askToRemoveSubject(subjectName) {
-    return new Promise((resolve) => {
-        finishSubjectDeletePrompt = resolve;
-        deleteSubjectDescription.textContent =
-            `“${subjectName}” and its assessment marks will be deleted.`;
-
-        let secondsLeft = 10;
-        subjectDeleteCountdown.textContent = secondsLeft;
-        deleteSubjectDialog.showModal();
-
-        subjectDeleteTimer = window.setInterval(() => {
-            secondsLeft -= 1;
-            subjectDeleteCountdown.textContent = secondsLeft;
-
-            if (secondsLeft <= 0) {
-                finishSubjectDeleteConfirmation(false);
-            }
-        }, 1000);
-    });
-}
-
-confirmSubjectDeleteButton.addEventListener("click", () => {
-    finishSubjectDeleteConfirmation(true);
-});
-
-cancelSubjectDeleteButton.addEventListener("click", () => {
-    finishSubjectDeleteConfirmation(false);
-});
-
-deleteSubjectDialog.addEventListener("cancel", (event) => {
-    event.preventDefault();
-    finishSubjectDeleteConfirmation(false);
-});
-
-deleteSubjectDialog.addEventListener("click", (event) => {
-    if (event.target === deleteSubjectDialog) {
-        finishSubjectDeleteConfirmation(false);
-    }
-});
-
 async function removeSubject(subject) {
-    const confirmed = await askToRemoveSubject(subject.name);
+    const confirmed = await confirmDelete({
+        title: `Remove ${subject.name}?`,
+        description: `“${subject.name}”, its assessment marks and dates, its library materials, and its AI chats will be permanently deleted.`,
+        confirmLabel: "Remove course",
+        eyebrow: "REMOVE COURSE",
+    });
 
     if (!confirmed) {
         pageMessage.textContent = "Course removal cancelled. No changes were made.";

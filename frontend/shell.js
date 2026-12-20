@@ -80,6 +80,80 @@ function uiEmptyState({ title, text = "", icon = "file", action = null, classNam
     return box;
 }
 
+// The one confirmation for anything that deletes or removes. The student has
+// 10 seconds to choose; if they don't, it closes as "Cancel", so nothing is
+// ever deleted by waiting. Resolves true only when they confirm.
+const CONFIRM_DELETE_SECONDS = 10;
+let confirmDeleteCount = 0;
+
+function confirmDelete({
+    title,
+    description,
+    confirmLabel = "Delete",
+    eyebrow = "CONFIRM DELETE",
+}) {
+    return new Promise((resolve) => {
+        const id = `confirm-delete-${++confirmDeleteCount}`;
+        const dialog = document.createElement("dialog");
+        dialog.className = "delete-dialog";
+        dialog.setAttribute("aria-labelledby", `${id}-title`);
+        dialog.setAttribute("aria-describedby", `${id}-description`);
+        dialog.innerHTML = `
+            <div class="delete-dialog-content">
+                <span class="delete-dialog-icon" aria-hidden="true">!</span>
+                <p class="eyebrow"></p>
+                <h2 id="${id}-title"></h2>
+                <p id="${id}-description" class="delete-dialog-description"></p>
+                <p class="delete-countdown">
+                    Choose an option within <strong><span class="delete-seconds"></span>s</strong>
+                </p>
+                <div class="delete-dialog-actions">
+                    <button class="cancel-button" type="button">Cancel</button>
+                    <button class="confirm-delete-button" type="button"></button>
+                </div>
+            </div>`;
+        // Text is set as text, never as HTML: titles come from user content.
+        dialog.querySelector(".eyebrow").textContent = eyebrow;
+        dialog.querySelector("h2").textContent = title;
+        dialog.querySelector(".delete-dialog-description").textContent = description;
+        dialog.querySelector(".confirm-delete-button").textContent = confirmLabel;
+
+        const seconds = dialog.querySelector(".delete-seconds");
+        let secondsLeft = CONFIRM_DELETE_SECONDS;
+        seconds.textContent = String(secondsLeft);
+        const timer = window.setInterval(() => {
+            secondsLeft -= 1;
+            seconds.textContent = String(secondsLeft);
+            if (secondsLeft <= 0) finish(false);
+        }, 1000);
+
+        let done = false;
+        function finish(confirmed) {
+            if (done) return;
+            done = true;
+            window.clearInterval(timer);
+            if (dialog.open) dialog.close();
+            dialog.remove();
+            resolve(confirmed);
+        }
+
+        dialog.querySelector(".cancel-button").addEventListener("click", () => finish(false));
+        dialog.querySelector(".confirm-delete-button").addEventListener("click", () => finish(true));
+        dialog.addEventListener("cancel", (event) => {
+            event.preventDefault();
+            finish(false);
+        });
+        dialog.addEventListener("click", (event) => {
+            if (event.target === dialog) finish(false);
+        });
+
+        document.body.append(dialog);
+        dialog.showModal();
+        // Start on the safe choice so Enter or Space never deletes by accident.
+        dialog.querySelector(".cancel-button").focus();
+    });
+}
+
 (function buildShell() {
     const NAV = [
         ["Overview", [

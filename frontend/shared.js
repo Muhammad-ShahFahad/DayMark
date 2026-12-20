@@ -59,6 +59,8 @@ function render() {
     items.forEach((item) => grid.append(sharedDocumentCard(item, {
         // On the Saved tab, unsaving should remove the card.
         onChange: scope === "saved" ? () => load() : null,
+        // After unsharing or deleting your own material, refresh the list and count.
+        onOwnerChange: () => load(),
     })));
     results.replaceChildren(grid);
     if (items.length < total) {

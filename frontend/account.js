@@ -3,14 +3,7 @@
 const API_URL = window.APP_CONFIG.API_BASE_URL;
 const token = sessionStorage.getItem("access_token");
 const pageMessage = document.querySelector("#page-message");
-const deleteAccountDialog = document.querySelector("#delete-account-dialog");
 const deleteAccountButton = document.querySelector("#delete-account-button");
-const confirmAccountDeleteButton = document.querySelector("#confirm-account-delete");
-const cancelAccountDeleteButton = document.querySelector("#cancel-account-delete");
-const accountDeleteCountdown = document.querySelector("#account-delete-countdown");
-
-let accountDeleteTimer = null;
-let finishAccountDeletePrompt = null;
 
 function goToLogin() {
     sessionStorage.removeItem("access_token");
@@ -63,59 +56,14 @@ async function loadAccount() {
     }
 }
 
-function finishAccountDeleteConfirmation(confirmed) {
-    if (accountDeleteTimer !== null) {
-        window.clearInterval(accountDeleteTimer);
-        accountDeleteTimer = null;
-    }
-
-    if (deleteAccountDialog.open) {
-        deleteAccountDialog.close();
-    }
-
-    const finish = finishAccountDeletePrompt;
-    finishAccountDeletePrompt = null;
-    if (finish) finish(confirmed);
-}
-
-function askToDeleteAccount() {
-    return new Promise((resolve) => {
-        finishAccountDeletePrompt = resolve;
-        let secondsLeft = 10;
-        accountDeleteCountdown.textContent = secondsLeft;
-        deleteAccountDialog.showModal();
-
-        accountDeleteTimer = window.setInterval(() => {
-            secondsLeft -= 1;
-            accountDeleteCountdown.textContent = secondsLeft;
-            if (secondsLeft <= 0) {
-                finishAccountDeleteConfirmation(false);
-            }
-        }, 1000);
-    });
-}
-
-confirmAccountDeleteButton.addEventListener("click", () => {
-    finishAccountDeleteConfirmation(true);
-});
-
-cancelAccountDeleteButton.addEventListener("click", () => {
-    finishAccountDeleteConfirmation(false);
-});
-
-deleteAccountDialog.addEventListener("cancel", (event) => {
-    event.preventDefault();
-    finishAccountDeleteConfirmation(false);
-});
-
-deleteAccountDialog.addEventListener("click", (event) => {
-    if (event.target === deleteAccountDialog) {
-        finishAccountDeleteConfirmation(false);
-    }
-});
-
 deleteAccountButton.addEventListener("click", async () => {
-    if (!await askToDeleteAccount()) {
+    const confirmed = await confirmDelete({
+        title: "Delete your account?",
+        description: "Your profile, courses, deadlines, library materials, AI chats, friends, and shared materials will be permanently deleted. This cannot be undone.",
+        confirmLabel: "Delete account",
+        eyebrow: "DELETE ACCOUNT",
+    });
+    if (!confirmed) {
         pageMessage.textContent = "Account deletion cancelled. No changes were made.";
         return;
     }

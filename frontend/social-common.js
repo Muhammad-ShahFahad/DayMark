@@ -147,9 +147,11 @@ const friendActions = {
 // Buttons for whatever the viewer can do next with this person.
 // `onChange` runs after any successful action so the page can refresh.
 function relationshipButtons(person, onChange) {
-    const run = (action, message) => async (event) => {
+    // `confirmation`, when given, is shown in the 10-second delete popup first.
+    const run = (action, message, confirmation = null) => async (event) => {
         // currentTarget is cleared once the click handler yields, so keep it.
         const target = event.currentTarget;
+        if (confirmation && !await confirmDelete(confirmation)) return;
         target.disabled = true;
         try {
             await friendActions[action](person.username);
@@ -173,10 +175,12 @@ function relationshipButtons(person, onChange) {
                 button("Decline", run("decline", `Request from ${name} declined.`)),
             ];
         case "friends":
-            return [button("Remove friend", async (event) => {
-                if (!window.confirm(`Remove ${name} from your friends?`)) return;
-                await run("remove", `${name} was removed from your friends.`)(event);
-            })];
+            return [button("Remove friend", run("remove", `${name} was removed from your friends.`, {
+                title: `Remove ${name} from your friends?`,
+                description: `You’ll stop seeing materials ${name} shares with friends only, and they’ll stop seeing yours. You can send a new request later.`,
+                confirmLabel: "Remove friend",
+                eyebrow: "REMOVE FRIEND",
+            }))];
         case "blocked":
             return [button("Unblock", run("unblock", `${name} was unblocked.`))];
         default:
@@ -312,7 +316,16 @@ async function openSharedFile(item, download) {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-function sharedDocumentCard(item, { onChange = null, showOwner = true } = {}) {
+const SHARE_AUDIENCES = [
+    ["friends", "My friends"],
+    ["public", "Everyone on Daymark"],
+];
+
+// A shared material. The owner's own card also gets controls to change who
+// can see it, unshare it, or delete it. `onOwnerChange` runs after unsharing
+// or deleting (default: the card is removed). Who a material is shared with
+// is only ever shown to its owner: for others the API leaves it out.
+function sharedDocumentCard(item, { onChange = null, onOwnerChange = null, showOwner = true } = {}) {
     const card = el("article", "shared-card");
 
     const top = el("div", "shared-card-top");
@@ -329,7 +342,6 @@ function sharedDocumentCard(item, { onChange = null, showOwner = true } = {}) {
 
     const meta = el("div", "shared-meta");
     meta.append(el("span", "document-chip", CATEGORY_LABELS[item.category] || "Other"));
-    if (item.visibility === "friends") meta.append(el("span", "document-chip", "Friends only"));
     meta.append(el("span", "shared-meta-text", `${formatFileSize(item.file_size)} · ${formatShortDate(item.uploaded_at)}`));
     card.append(meta);
 
@@ -393,5 +405,94 @@ function sharedDocumentCard(item, { onChange = null, showOwner = true } = {}) {
 
     footer.append(actions);
     card.append(footer);
+    if (item.is_mine && item.visibility && item.visibility !== "private") {
+        card.append(sharedOwnerControls(item, card, onOwnerChange));
+    }
     return card;
+}
+
+function sharedOwnerControls(item, card, onOwnerChange) {
+    const bar = el("div", "shared-manage");
+
+    const label = el("label", "shared-audience");
+    const select = el("select");
+    select.setAttribute("aria-label", `Who can see ${item.title}`);
+    SHARE_AUDIENCES.forEach(([value, text]) => {
+        const option = el("option", "", text);
+        option.value = value;
+        select.append(option);
+    });
+    select.value = item.visibility;
+    label.append(el("span", "", "Shared with"), select);
+    select.addEventListener("change", async () => {
+        const previous = item.visibility;
+        select.disabled = true;
+        try {
+            const state = await apiJson(`/api/shared/documents/${item.id}/visibility`, {
+                method: "PUT",
+                body: JSON.stringify({ visibility: select.value }),
+            }, "Could not change who can see this material.");
+            item.visibility = state.visibility;
+            setPageMessage(item.visibility === "public"
+                ? `“${item.title}” is now shared with everyone on Daymark.`
+                : `“${item.title}” is now shared with your friends only.`);
+        } catch (error) {
+            select.value = previous;
+            setPageMessage(error.message, true);
+        } finally {
+            select.disabled = false;
+        }
+    });
+
+    const removed = async (message) => {
+        setPageMessage(message);
+        if (onOwnerChange) await onOwnerChange();
+        else card.remove();
+    };
+
+    const unshare = button("Unshare", async (event) => {
+        const target = event.currentTarget;
+        const confirmed = await confirmDelete({
+            title: `Stop sharing “${item.title}”?`,
+            description: "Nobody else will be able to see or download it, including students who saved it. It stays in your library, and you can share it again later.",
+            confirmLabel: "Unshare",
+            eyebrow: "UNSHARE",
+        });
+        if (!confirmed) return;
+        target.disabled = true;
+        try {
+            await apiJson(`/api/shared/documents/${item.id}/visibility`, {
+                method: "PUT",
+                body: JSON.stringify({ visibility: "private" }),
+            }, "Could not unshare this material.");
+            await removed(`“${item.title}” is no longer shared. It is still in your library.`);
+        } catch (error) {
+            setPageMessage(error.message, true);
+            target.disabled = false;
+        }
+    }, { className: "icon-text-button", icon: "close", title: `Unshare ${item.title}` });
+
+    const remove = button("Delete", async (event) => {
+        const target = event.currentTarget;
+        const confirmed = await confirmDelete({
+            title: `Delete “${item.title}”?`,
+            description: "The file will be permanently deleted from your library, and everyone you shared it with will lose access. This cannot be undone.",
+            confirmLabel: "Delete material",
+        });
+        if (!confirmed) return;
+        target.disabled = true;
+        try {
+            await apiJson(`/api/shared/documents/${item.id}`, { method: "DELETE" },
+                "Could not delete this material.");
+            await removed(`“${item.title}” was deleted.`);
+        } catch (error) {
+            setPageMessage(error.message, true);
+            target.disabled = false;
+        }
+    }, { className: "icon-text-button danger", icon: "trash", title: `Delete ${item.title}` });
+
+    const buttons = el("div", "shared-manage-actions");
+    buttons.append(unshare, remove);
+    bar.append(label, buttons);
+    return bar;
 }

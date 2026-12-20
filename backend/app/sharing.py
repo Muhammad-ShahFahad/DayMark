@@ -1,11 +1,16 @@
 """Study material that students share with friends or with everyone.
 
 A document is shared by setting its visibility in the owner's library
-(PATCH /api/library/.../documents/{id}). This module decides who may see
-it and serves the shared feed, likes, saves, and downloads.
+(PATCH /api/library/.../documents/{id}) or here. This module decides who may
+see it and serves the shared feed, likes, saves, and downloads, plus the
+owner's own controls: change who sees it, unshare, or delete it.
+
+Who a document is shared with (friends or everyone) is the owner's business:
+responses give `visibility` only to the owner.
 """
 
 import logging
+from datetime import datetime, timezone
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -14,11 +19,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import storage
+from app.cache import invalidate_user_cache
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.library import delete_document
 from app.models import DocumentLike, SavedDocument, Semester, Subject, SubjectDocument, User
 from app.schemas import (
     DocumentCategory,
+    SharingUpdate,
     SharedDocumentOwner,
     SharedDocumentPage,
     SharedDocumentResponse,
@@ -121,7 +129,7 @@ def _build_responses(
                 file_type=document.file_type,
                 file_size=document.file_size,
                 original_filename=document.original_filename,
-                visibility=document.visibility,
+                visibility=document.visibility if document.owner_id == viewer.id else None,
                 uploaded_at=document.uploaded_at,
                 course_name=subject.name,
                 course_code=subject.code,
@@ -373,3 +381,53 @@ def unsave_document(
     )
     db.commit()
     return {"saved_by_me": False}
+
+
+# --- the owner's controls ---------------------------------------------------
+
+
+def _own_document(db: Session, owner: User, document_id: int) -> SubjectDocument:
+    document = db.scalar(
+        select(SubjectDocument).where(
+            SubjectDocument.id == document_id,
+            SubjectDocument.owner_id == owner.id,
+        )
+    )
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+    return document
+
+
+@router.put("/documents/{document_id}/visibility")
+def set_document_visibility(
+    document_id: int,
+    sharing: SharingUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Share with friends or everyone, or unshare ("private")."""
+    document = _own_document(db, current_user, document_id)
+    document.visibility = sharing.visibility
+    document.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    invalidate_user_cache(current_user.id, "library")
+    return {"visibility": document.visibility}
+
+
+@router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_own_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Delete a document from the owner's library, from the shared page."""
+    document = _own_document(db, current_user, document_id)
+    return delete_document(
+        subject_id=document.subject_id,
+        document_id=document.id,
+        db=db,
+        current_user=current_user,
+    )

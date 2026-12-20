@@ -632,7 +632,12 @@ async function renameConversation(conversation) {
 }
 
 async function deleteConversation(conversation) {
-    if (!window.confirm(`Delete “${conversation.title}” and its saved messages?`)) return;
+    const confirmed = await confirmDelete({
+        title: `Delete “${conversation.title}”?`,
+        description: "This conversation, its saved messages, and any PDFs generated in it will be permanently deleted.",
+        confirmLabel: "Delete conversation",
+    });
+    if (!confirmed) return;
     try {
         const response = await apiRequest(`/api/ai/conversations/${conversation.id}`, { method: "DELETE" });
         if (!response.ok) throw new Error(await responseError(response, "Could not delete this conversation."));

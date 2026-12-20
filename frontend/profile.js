@@ -52,7 +52,13 @@ function renderHero(profile) {
         if (profile.relationship !== "blocked") {
             actions.append(button("Block", async (event) => {
                 const target = event.currentTarget;
-                if (!window.confirm(`Block ${profile.full_name}? They won’t be able to see your profile or shared materials, and you’ll stop being friends.`)) return;
+                const confirmed = await confirmDelete({
+                    title: `Block ${profile.full_name}?`,
+                    description: "They won’t be able to find you, see your profile or your shared materials, and you’ll stop being friends. You can unblock them later from Friends.",
+                    confirmLabel: "Block",
+                    eyebrow: "BLOCK STUDENT",
+                });
+                if (!confirmed) return;
                 target.disabled = true;
                 try {
                     await friendActions.block(profile.username);
@@ -92,6 +98,13 @@ function avatarEditor(profile, picture) {
     if (profile.avatar_url) {
         actions.append(button("Remove", async (event) => {
             const target = event.currentTarget;
+            const confirmed = await confirmDelete({
+                title: "Remove your profile photo?",
+                description: "Your photo will be deleted and your initials will show instead. You can upload a new one anytime.",
+                confirmLabel: "Remove photo",
+                eyebrow: "REMOVE PHOTO",
+            });
+            if (!confirmed) return;
             target.disabled = true;
             try {
                 await apiJson("/api/social/profile/avatar", { method: "DELETE" },
@@ -170,7 +183,7 @@ function renderMaterials(profile) {
     }
     const grid = el("div", "shared-grid");
     profile.shared_documents.forEach((item) =>
-        grid.append(sharedDocumentCard(item, { showOwner: false })));
+        grid.append(sharedDocumentCard(item, { showOwner: false, onOwnerChange: load })));
     list.replaceChildren(grid);
 }
 
