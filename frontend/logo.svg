@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A navigation daymark: a diamond split into four panels. -->
+  <rect width="32" height="32" rx="8" fill="#171717"/>
+  <path d="M16 5l5.5 5.5L16 16l-5.500-5.500zM16 16l5.500 5.500L16 27l-5.500-5.500z" fill="#fff"/>
+  <path d="M10.500 10.500L16 16l-5.500 5.500L5 16zM21.500 10.500L27 16l-5.500 5.500L16 16z" fill="#737373"/>
+</svg>

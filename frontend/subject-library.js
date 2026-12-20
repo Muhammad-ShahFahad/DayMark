@@ -171,15 +171,16 @@ async function loadDocuments(archived) {
     }
     container.replaceChildren();
     if (result.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "documents-empty";
         const filtered = query.has("search") || query.has("category");
-        empty.textContent = filtered
-            ? "No materials match your search or category."
-            : archived
-                ? "No archived materials."
-                : "No materials yet. Upload notes or references to begin.";
-        container.append(empty);
+        container.append(uiEmptyState({
+            title: filtered ? "No matches" : archived ? "No archived materials" : "No materials yet",
+            text: filtered
+                ? "No materials match your search or category."
+                : archived
+                    ? "Materials you archive will be listed here."
+                    : "Upload notes or references to begin.",
+            className: "documents-empty",
+        }));
         return result;
     }
     result.forEach((item) => {
@@ -511,6 +512,8 @@ async function startSubjectLibrary() {
     try {
         await loadSubject();
     } catch (error) {
+        activeList.replaceChildren();
+        archiveList.replaceChildren();
         pageMessage.textContent = error.message || "Could not load this subject library.";
     }
 }

@@ -3,76 +3,41 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f5f5f7" />
+    <meta name="theme-color" content="#ffffff" />
     <title>Your study space — Daymark</title>
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="dashboard.css" />
     <script src="config.js?v=2" defer></script>
-    <script src="profile-menu.js" defer></script>
+    <script src="shell.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 
 <body>
     <div class="app-shell">
-        <aside class="sidebar">
-            <a class="brand" href="app.html" aria-label="Daymark dashboard">
-                <span class="brand-mark" aria-hidden="true">d</span>
-                <span>daymark</span>
-            </a>
-            <p class="sidebar-label">YOUR SPACE</p>
-            <a class="nav-item active" href="app.html" aria-current="page"><span aria-hidden="true">▦</span> Dashboard</a>
-            <a class="nav-item" href="courses.html"><span aria-hidden="true">◫</span> My Courses</a>
-            <a class="nav-item" href="library.html"><span aria-hidden="true">▤</span> My Library</a>
-            <a class="nav-item" href="assignments.html"><span aria-hidden="true">□</span> Assignments</a>
-            <a class="nav-item" href="examinations.html"><span aria-hidden="true">◇</span> Examinations</a>
-            <a class="nav-item" href="calendar.html"><span aria-hidden="true">▣</span> Calendar</a>
-            <a class="nav-item" href="assistant.html"><span aria-hidden="true">✦</span> AI Study Assistant</a>
-            <a class="nav-item" href="chat-history.html"><span aria-hidden="true">◌</span> Chat History</a>
-            <a class="nav-item" href="study-plans.html"><span aria-hidden="true">☰</span> Study Plans</a>
-            <a class="nav-item" href="performance.html"><span aria-hidden="true">↗</span> Performance Analytics</a>
-            <a class="nav-item" href="notifications.html"><span aria-hidden="true">•</span> Notifications</a>
-            <a class="nav-item" href="account.html"><span aria-hidden="true">◉</span> Account</a>
-        </aside>
+        <aside class="sidebar"></aside>
 
         <main class="main-content">
-            <header class="topbar">
-                <div>
-                    Workspace
-                    <span class="breadcrumb-separator" aria-hidden="true">/</span>
-                    Dashboard
-                </div>
-                <div id="profile-menu" class="profile-menu">
-                    <button id="profile-menu-button" class="avatar profile-menu-button" type="button"
-                        aria-label="Open account menu" aria-controls="profile-dropdown" aria-expanded="false">
-                        <span id="user-initial">·</span>
-                    </button>
-
-                    <div id="profile-dropdown" class="profile-dropdown">
-                        <span id="menu-user-name" class="profile-dropdown-name">Student</span>
-                        <a class="profile-account" href="account.html">Account details</a>
-                        <button class="profile-logout" type="button">
-                            Log out
-                        </button>
-                    </div>
-                </div>
-            </header>
+            <header class="topbar"></header>
 
             <div class="dashboard">
-                <header class="dash-header">
+                <header class="page-header">
                     <div>
-                        <p id="dash-date" class="eyebrow">TODAY</p>
+                        <p id="dash-date" class="eyebrow">Today</p>
                         <h1 id="dash-greeting">Welcome back</h1>
                     </div>
-                    <div class="dash-header-actions">
+                    <div class="page-header-actions">
                         <button id="open-add-dialog" class="dash-button primary" type="button">
-                            <span aria-hidden="true">＋</span> Add deadline
+                            <span data-icon="plus"></span> Add deadline
                         </button>
-                        <a class="dash-button" href="assistant.html?new=1"><span aria-hidden="true">✦</span> Ask AI</a>
+                        <a class="dash-button" href="assistant.html?new=1"><span data-icon="sparkles"></span> Ask AI</a>
                     </div>
                 </header>
 
                 <div id="page-message" class="page-message" role="status" aria-live="polite">
-                    Loading your dashboard…
                 </div>
 
                 <section class="stat-row" aria-label="Summary">
@@ -103,15 +68,15 @@
                         <section class="dash-card" aria-labelledby="focus-heading">
                             <div class="dash-card-heading">
                                 <h2 id="focus-heading">Today’s focus</h2>
-                                <a href="assignments.html">See all →</a>
+                                <a href="assignments.html">See all</a>
                             </div>
-                            <div id="focus-list" class="focus-list"></div>
+                            <div id="focus-list" class="focus-list"><div class="skeleton-list" aria-label="Loading"><span class="skeleton row"></span><span class="skeleton row"></span><span class="skeleton row"></span></div></div>
                         </section>
 
                         <section class="dash-card" aria-labelledby="week-heading">
                             <div class="dash-card-heading">
                                 <h2 id="week-heading">This week</h2>
-                                <a href="calendar.html">Calendar →</a>
+                                <a href="calendar.html">Open calendar</a>
                             </div>
                             <div id="week-strip" class="week-strip"></div>
                             <div class="week-legend" aria-hidden="true">
@@ -124,9 +89,9 @@
                         <section class="dash-card" aria-labelledby="progress-heading">
                             <div class="dash-card-heading">
                                 <h2 id="progress-heading">Course progress</h2>
-                                <a href="performance.html">Analytics →</a>
+                                <a href="performance.html">View analytics</a>
                             </div>
-                            <div id="course-progress" class="course-progress"></div>
+                            <div id="course-progress" class="course-progress"><div class="skeleton-list" aria-label="Loading"><span class="skeleton"></span><span class="skeleton"></span></div></div>
                         </section>
                     </div>
 
@@ -141,7 +106,7 @@
 
                         <section class="dash-card tip-card" aria-labelledby="tip-heading">
                             <div class="tip-heading">
-                                <span class="tip-icon" aria-hidden="true">💡</span>
+                                <span class="tip-icon"><span data-icon="lightbulb"></span></span>
                                 <h2 id="tip-heading">Suggested next step</h2>
                             </div>
                             <p id="tip-text" class="tip-text">Looking at your week…</p>
@@ -152,7 +117,7 @@
                             <div class="dash-card-heading">
                                 <h2 id="continue-heading">Continue</h2>
                             </div>
-                            <div id="continue-list" class="continue-list"></div>
+                            <div id="continue-list" class="continue-list"><div class="skeleton-list" aria-label="Loading"><span class="skeleton row"></span></div></div>
                         </section>
                     </div>
                 </div>

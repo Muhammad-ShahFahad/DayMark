@@ -247,11 +247,13 @@ async function loadLibrary() {
     renderUploadSubjects(result);
     subjectGrid.replaceChildren();
     if (result.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "library-empty";
-        empty.textContent = "Create a course to start your library. ";
-        empty.append(createCardLink("Go to My Courses", "courses.html"));
-        subjectGrid.append(empty);
+        subjectGrid.append(uiEmptyState({
+            title: "Your library is empty",
+            text: "Create a course to start your library.",
+            icon: "library",
+            action: createCardLink("Go to My Courses", "courses.html", "btn"),
+            className: "library-empty",
+        }));
     } else {
         result.forEach((subject) => subjectGrid.append(createSubjectCard(subject)));
     }
@@ -277,6 +279,7 @@ async function startLibrary() {
         await loadLibrary();
         showMessage("");
     } catch (error) {
+        subjectGrid.replaceChildren();
         showMessage(error.message || "Could not load your library.");
     }
 }

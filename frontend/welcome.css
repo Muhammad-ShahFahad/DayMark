@@ -1,9 +1,5 @@
-:root {
-    color-scheme: light;
-    --ink: #262735;
-    --violet: #827de0;
-    --canvas: #fbfaf8;
-}
+/* Brief loading screen after signing in */
+@import url("tokens.css");
 
 * {
     box-sizing: border-box;
@@ -12,9 +8,9 @@
 body {
     min-height: 100vh;
     margin: 0;
-    background: var(--canvas);
-    color: var(--ink);
-    font-family: "Manrope", "DM Sans", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
     -webkit-font-smoothing: antialiased;
 }
 
@@ -28,63 +24,51 @@ body {
 .welcome-content {
     display: grid;
     justify-items: center;
-    padding: 24px;
+    padding: var(--space-6);
     text-align: center;
 }
 
 .brand {
     display: flex;
     align-items: center;
-    gap: 9px;
-    margin: 0 0 28px;
-    color: var(--ink);
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: -0.5px;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-8);
+    font-weight: 600;
+    letter-spacing: -0.03em;
 }
 
 .brand-mark {
-    display: grid;
-    width: 30px;
-    height: 30px;
-    place-items: center;
-    border-radius: 9px 9px 9px 3px;
-    background: var(--violet);
-    color: white;
-    font-size: 21px;
-    line-height: 1;
+    width: 26px;
+    height: 26px;
 }
 
 h1 {
     margin: 0;
-    font-size: clamp(38px, 8vw, 54px);
+    font-size: var(--text-2xl);
     font-weight: 600;
-    letter-spacing: -0.06em;
+    letter-spacing: -0.04em;
 }
 
 .welcome-subtitle {
-    margin: 12px 0 0;
-    color: #858694;
-    font-family: "DM Sans", Arial, sans-serif;
-    font-size: 13px;
+    margin: var(--space-2) 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-base);
 }
 
 .loading-track {
-    width: 100px;
-    height: 3px;
+    width: 120px;
+    height: 2px;
     overflow: hidden;
-    margin-top: 26px;
-    border-radius: 999px;
-    background: rgba(130, 125, 224, 0.13);
+    margin-top: var(--space-6);
+    background: var(--border);
 }
 
 .loading-track span {
     display: block;
     width: 0;
     height: 100%;
-    border-radius: inherit;
-    background: var(--violet);
-    animation: progress 2.1s ease-in-out 0.2s forwards;
+    background: var(--brand);
+    animation: progress 2.9s ease-in-out 0.1s forwards;
 }
 
 @keyframes progress {

@@ -106,6 +106,9 @@ function drawChart(subjects) {
     chart.width = width * pixelRatio;
     chart.height = height * pixelRatio;
 
+    const theme = getComputedStyle(document.documentElement);
+    const color = (name) => theme.getPropertyValue(name).trim();
+    const font = color("--font");
     const context = chart.getContext("2d");
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     context.clearRect(0, 0, width, height);
@@ -117,7 +120,7 @@ function drawChart(subjects) {
     const plotHeight = bottom - top;
     const plotWidth = right - left;
 
-    context.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    context.font = `12px ${font}`;
     context.textAlign = "right";
     context.textBaseline = "middle";
 
@@ -125,13 +128,13 @@ function drawChart(subjects) {
         const y = bottom - (percentage / 100) * plotHeight;
 
         context.beginPath();
-        context.strokeStyle = "#eeeeF2";
+        context.strokeStyle = color("--border");
         context.lineWidth = 1;
         context.moveTo(left, y);
         context.lineTo(right, y);
         context.stroke();
 
-        context.fillStyle = "#92949d";
+        context.fillStyle = color("--text-muted");
         context.fillText(`${percentage}%`, left - 9, y);
     }
 
@@ -146,12 +149,12 @@ function drawChart(subjects) {
         const barHeight = value === null ? 2 : (value / 100) * plotHeight;
         const barY = bottom - barHeight;
 
-        context.fillStyle = value === null ? "#e3e3e8" : "#7772d8";
+        context.fillStyle = value === null ? color("--surface-active") : color("--primary");
         context.fillRect(centerX - barWidth / 2, barY, barWidth, barHeight);
 
         context.textAlign = "center";
-        context.fillStyle = "#555761";
-        context.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        context.fillStyle = color("--text-secondary");
+        context.font = `12px ${font}`;
 
         const label =
             subject.subject_name.length > 15
@@ -161,8 +164,8 @@ function drawChart(subjects) {
         context.fillText(label, centerX, bottom + 22);
 
         if (value !== null) {
-            context.fillStyle = "#625dc7";
-            context.font = '600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            context.fillStyle = color("--text");
+            context.font = `600 12px ${font}`;
             context.fillText(formatPercent(value), centerX, Math.max(top - 7, barY - 12));
         }
     });
@@ -232,8 +235,14 @@ async function loadPerformancePage() {
 
         renderPerformance(await response.json());
     } catch (error) {
+        subjectResults.replaceChildren();
         pageMessage.textContent = error.message;
     }
 }
+
+// The canvas does not repaint by itself when the web font arrives.
+document.fonts.ready.then(() => {
+    if (subjectsForChart.length > 0 && !chartScroll.hidden) drawChart(subjectsForChart);
+});
 
 loadPerformancePage();

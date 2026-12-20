@@ -229,7 +229,7 @@ function renderFocus() {
     if (items.length === 0) {
         const empty = element("div", "dash-empty");
         empty.append(
-            element("strong", "", "You’re all caught up 🎉"),
+            element("strong", "", "You’re all caught up"),
             element("span", "", "Nothing is waiting on you. Add a deadline to plan ahead."),
         );
         container.append(empty);
@@ -294,7 +294,7 @@ function renderCourseProgress() {
         const empty = element("div", "dash-empty");
         empty.append(
             element("strong", "", "No courses yet"),
-            link("courses.html", "Add your first course →"),
+            link("courses.html", "Add your first course"),
         );
         container.append(empty);
         return;
@@ -368,7 +368,7 @@ function renderExam() {
                 action: "exam_plan",
                 prompt: `Build me a revision plan for "${exam.title}" on ${formatShortDate(exam.due_date)} (${days} days away).`,
             }),
-            "✦ Plan with AI",
+            "Plan with AI",
             "dash-button primary",
         ),
     );
@@ -449,7 +449,7 @@ function renderTip() {
     const tip = suggestion();
     document.querySelector("#tip-text").textContent = tip.text;
     const action = document.querySelector("#tip-action");
-    action.textContent = `${tip.label} →`;
+    action.textContent = tip.label;
     action.href = tip.href;
     action.hidden = false;
 }
@@ -459,13 +459,21 @@ function renderTip() {
 function continueItem(href, icon, title, detail) {
     const item = link(href, "", "continue-item");
     item.append(
-        element("span", "continue-icon", icon),
+        (() => {
+            const holder = element("span", "continue-icon");
+            holder.append(uiIcon(icon));
+            return holder;
+        })(),
         (() => {
             const copy = element("span", "continue-copy");
             copy.append(element("strong", "", title), element("span", "", detail));
             return copy;
         })(),
-        element("span", "continue-arrow", "→"),
+        (() => {
+            const arrow = element("span", "continue-arrow");
+            arrow.append(uiIcon("right"));
+            return arrow;
+        })(),
     );
     return item;
 }
@@ -477,7 +485,7 @@ function renderContinue() {
     if (chat) {
         container.append(continueItem(
             `assistant.html?conversation_id=${encodeURIComponent(chat.id)}`,
-            "✦",
+            "sparkles",
             chat.title,
             `AI chat${chat.subject_name ? ` · ${chat.subject_name}` : ""}`,
         ));
@@ -488,7 +496,7 @@ function renderContinue() {
     if (recentSubject) {
         container.append(continueItem(
             `subject-library.html?subject_id=${encodeURIComponent(recentSubject.id)}`,
-            "▤",
+            "file",
             recentSubject.recent_material,
             `Latest upload · ${recentSubject.name}`,
         ));
@@ -497,7 +505,7 @@ function renderContinue() {
         const empty = element("div", "dash-empty");
         empty.append(
             element("strong", "", "Nothing to pick up yet"),
-            link("assistant.html?new=1", "Start a chat with the AI →"),
+            link("assistant.html?new=1", "Start a chat with the AI"),
         );
         container.append(empty);
     }

@@ -360,11 +360,12 @@ async function loadSubjects() {
         `${subjects.length} ${subjects.length === 1 ? "course" : "courses"}`;
 
     if (subjects.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "subjects-empty";
-        empty.textContent =
-            "No courses yet. Use the form above to set up your first course.";
-        subjectsList.append(empty);
+        subjectsList.append(uiEmptyState({
+            title: "No courses yet",
+            text: "Use the form above to set up your first course.",
+            icon: "courses",
+            className: "subjects-empty",
+        }));
         return;
     }
 
@@ -420,7 +421,7 @@ subjectForm.addEventListener("submit", async (event) => {
     } finally {
         submitButton.disabled = false;
         submitButton.innerHTML =
-            'Create course <span aria-hidden="true">↗</span>';
+            "Create course";
     }
 });
 
@@ -436,6 +437,7 @@ async function startCoursesPage() {
         await loadSubjects();
         pageMessage.textContent = "";
     } catch (error) {
+        subjectsList.replaceChildren();
         pageMessage.textContent = error.message;
     }
 }

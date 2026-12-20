@@ -228,7 +228,7 @@ function showAssistantWelcome(subjectId) {
     const badge = document.createElement("span");
     badge.className = "welcome-badge";
     badge.setAttribute("aria-hidden", "true");
-    badge.textContent = "✦";
+    badge.append(uiIcon("sparkles"));
 
     const heading = document.createElement("h3");
     heading.textContent = userFirstName
@@ -346,7 +346,7 @@ function createMessageRow(role, content, { sources = [], pending = false } = {})
         const avatar = document.createElement("span");
         avatar.className = "chat-avatar";
         avatar.setAttribute("aria-hidden", "true");
-        avatar.textContent = "✦";
+        avatar.append(uiIcon("sparkles"));
         row.append(avatar);
     }
 
@@ -747,6 +747,7 @@ async function initialize() {
     } catch (error) {
         errorElement.textContent = error.message;
         if (groupsContainer) groupsContainer.textContent = "Chat history could not be loaded.";
+        if (view === "history") messagesContainer.replaceChildren();
     }
 }
 

@@ -75,11 +75,11 @@ function capitalize(value) {
 }
 
 function statusLabel(item) {
-    if (item.completed) return { text: "Complete", className: "done" };
+    if (item.completed) return { text: "Complete", className: "success" };
     const days = daysFromToday(item.due_date);
-    if (days < 0) return { text: `Overdue by ${-days} day${days === -1 ? "" : "s"}`, className: "overdue" };
-    if (days === 0) return { text: "Due today", className: "overdue" };
-    if (days === 1) return { text: "Due tomorrow", className: "" };
+    if (days < 0) return { text: `Overdue by ${-days} day${days === -1 ? "" : "s"}`, className: "danger" };
+    if (days === 0) return { text: "Due today", className: "warning" };
+    if (days === 1) return { text: "Due tomorrow", className: "warning" };
     return { text: `${days} days left`, className: "" };
 }
 
@@ -126,62 +126,87 @@ async function deleteItem(item) {
     }
 }
 
+function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+function actionButton(label, icon, item, handler, className = "") {
+    const button = element("button", `icon-button ${className}`.trim());
+    button.type = "button";
+    button.title = label;
+    button.setAttribute("aria-label", `${label}: ${item.title}`);
+    button.append(uiIcon(icon));
+    button.addEventListener("click", handler);
+    return button;
+}
+
 function createItem(item) {
-    const row = document.createElement("article");
-    row.className = `work-item${item.completed ? " completed" : ""}`;
-    const copy = document.createElement("div");
-    const name = document.createElement("strong");
-    name.textContent = item.title;
-    const meta = document.createElement("span");
-    meta.className = "work-item-meta";
-    const parts = [item.course || "Personal", capitalize(item.kind), formatDate(item.due_date)];
-    if (item.priority === "high") parts.push("High priority");
-    meta.textContent = parts.join(" · ");
-    copy.append(name, meta);
+    const row = element("tr", `work-item${item.completed ? " completed" : ""}`);
 
-    const side = document.createElement("div");
-    side.className = "work-item-side";
-    const status = document.createElement("span");
+    const title = element("th", "work-title-cell");
+    title.scope = "row";
+    const kind = element("span", "work-kind");
+    kind.append(element("i", `dot ${item.kind}`), capitalize(item.kind));
+    title.append(element("strong", "", item.title), kind);
+
+    const course = element("td", "work-course", item.course || "Personal");
+    const due = element("td", "work-due", formatDate(item.due_date));
+
     const label = statusLabel(item);
-    status.className = `work-status ${label.className}`.trim();
-    status.textContent = label.text;
+    const status = element("td", "work-status-cell");
+    status.append(element("span", `badge ${label.className}`.trim(), label.text));
 
-    const actions = document.createElement("div");
-    actions.className = "work-item-actions";
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.textContent = item.completed ? "Reopen" : "Mark complete";
-    toggle.setAttribute("aria-label", `${toggle.textContent}: ${item.title}`);
-    toggle.addEventListener("click", () => setCompleted(item, !item.completed));
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "danger";
-    remove.textContent = "Delete";
-    remove.setAttribute("aria-label", `Delete ${item.title}`);
-    remove.addEventListener("click", () => deleteItem(item));
-    actions.append(toggle, remove);
+    const priority = element("td", `work-priority ${item.priority}`, capitalize(item.priority));
 
-    side.append(status, actions);
-    row.append(copy, side);
+    const actions = element("td", "work-item-actions");
+    actions.append(
+        actionButton(item.completed ? "Reopen" : "Mark complete", item.completed ? "undo" : "check",
+            item, () => setCompleted(item, !item.completed)),
+        actionButton("Delete", "trash", item, () => deleteItem(item), "danger"),
+    );
+
+    row.append(title, course, due, status, priority, actions);
     return row;
 }
 
-function showEmpty(message) {
-    const empty = document.createElement("p");
-    empty.className = "work-empty";
-    empty.textContent = message;
-    listElement.replaceChildren(empty);
+function createTable(items) {
+    const table = element("table", "work-table");
+    table.setAttribute("aria-label", titleElement.textContent);
+    const head = element("thead");
+    const headRow = element("tr");
+    ["Title", "Course", "Due", "Status", "Priority", "Actions"].forEach((text) => {
+        const cell = element("th", text === "Actions" ? "work-actions-head" : "", text);
+        cell.scope = "col";
+        headRow.append(cell);
+    });
+    head.append(headRow);
+    const body = element("tbody");
+    items.forEach((item) => body.append(createItem(item)));
+    table.append(head, body);
+    return table;
 }
 
-function renderList(items, emptyMessage) {
+function showEmpty(message, { title = "Nothing here yet", action = null, icon = "assignment" } = {}) {
+    let button = null;
+    if (action) {
+        button = element("button", "btn", action.label);
+        button.type = "button";
+        button.addEventListener("click", action.run);
+    }
+    listElement.replaceChildren(uiEmptyState({ title, text: message, icon, action: button }));
+}
+
+function renderList(items, emptyMessage, emptyOptions) {
     countElement.textContent = `${items.length} ${items.length === 1 ? "item" : "items"}`;
     listElement.className = "work-list";
-    listElement.replaceChildren();
     if (items.length === 0) {
-        showEmpty(emptyMessage);
+        showEmpty(emptyMessage, emptyOptions);
         return;
     }
-    items.forEach((item) => listElement.append(createItem(item)));
+    listElement.replaceChildren(createTable(items));
 }
 
 function byDueDate(a, b) {
@@ -203,7 +228,13 @@ function renderEditablePage(config) {
         completed: `No completed ${config.noun}s yet.`,
         all: `No ${config.noun}s yet. Add one above.`,
     };
-    renderList(items, emptyMessages[statusFilter]);
+    renderList(items, emptyMessages[statusFilter], {
+        icon: config.noun === "assignment" ? "assignment" : "exam",
+        action: statusFilter === "completed" ? null : {
+            label: `Add ${config.noun}`,
+            run: () => document.querySelector("#add-title").focus(),
+        },
+    });
 }
 
 function renderCalendar() {
@@ -267,7 +298,8 @@ function render() {
             .filter((item) => !item.completed)
             .filter((item) => daysFromToday(item.due_date) <= 7)
             .sort(byDueDate);
-        renderList(notifications, "You’re all caught up. Nothing is overdue or due this week.");
+        renderList(notifications, "Nothing is overdue or due this week.",
+            { title: "You’re all caught up", icon: "bell" });
     } else {
         const priority = { high: 0, normal: 1, low: 2 };
         const plan = deadlines
@@ -277,7 +309,7 @@ function render() {
                 return days >= 0 && days <= 30;
             })
             .sort((a, b) => priority[a.priority] - priority[b.priority] || byDueDate(a, b));
-        renderList(plan, "No active work in the next 30 days.");
+        renderList(plan, "No active work in the next 30 days.", { title: "A clear month", icon: "plan" });
     }
 }
 
@@ -435,16 +467,18 @@ function buildCalendarControls() {
         return button;
     };
     controls.append(
-        make("‹", "Previous month", () => {
+        make("", "Previous month", () => {
             calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
         }),
         make("Today", "Current month", () => {
             calendarMonth = new Date(now.getFullYear(), now.getMonth(), 1);
         }),
-        make("›", "Next month", () => {
+        make("", "Next month", () => {
             calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
         }),
     );
+    controls.firstElementChild.append(uiIcon("left"));
+    controls.lastElementChild.append(uiIcon("right"));
     return controls;
 }
 
@@ -482,7 +516,7 @@ async function loadPage() {
         buildPageControls();
         render();
     } catch (error) {
-        showEmpty(error.message);
+        showEmpty(error.message, { title: "Could not load this page" });
     }
 }
 

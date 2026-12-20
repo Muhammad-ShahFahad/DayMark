@@ -1,262 +1,162 @@
-.performance-content {
-    display: grid;
-    width: min(1050px, 100%);
-    gap: 16px;
-    margin: 0 auto;
-    padding: 34px 5%;
-}
-
-.performance-intro h1 {
-    margin: 9px 0;
-    font-size: clamp(27px, 4vw, 38px);
-    letter-spacing: -1.5px;
-}
-
-.performance-intro h1 span {
-    color: var(--accent);
-}
-
-.performance-intro>p:last-child {
-    margin: 0;
-    color: var(--muted);
-    font-size: 12px;
-}
+/* Performance analytics */
 
 .performance-metrics {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--border);
 }
 
 .metric-card {
     display: grid;
-    gap: 8px;
-    padding: 17px;
-    border: 1px solid var(--line);
-    border-radius: 13px;
-    background: white;
-    box-shadow: var(--shadow);
+    gap: var(--space-1);
+    padding: var(--space-4) var(--space-5);
+    background: var(--surface);
+}
+
+.metric-label,
+.metric-caption {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
 }
 
 .metric-label {
-    color: var(--soft-muted);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
+    font-family: var(--font-mono);
+    font-weight: 500;
 }
 
 .metric-value {
-    color: var(--ink);
-    font-size: 27px;
-    letter-spacing: -1px;
-}
-
-.metric-caption {
-    color: var(--muted);
-    font-size: 10px;
-}
-
-.graph-panel,
-.results-panel {
-    padding: 22px;
+    font-size: var(--text-2xl);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1.2;
 }
 
 .graph-heading,
 .results-heading {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
 }
 
-.graph-heading h2,
-.results-heading h2 {
-    margin: 7px 0 0;
-    font-size: 17px;
+.graph-heading .eyebrow,
+.results-heading .eyebrow {
+    display: none;
 }
 
 .graph-key {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 7px;
-    color: var(--muted);
-    font-size: 10px;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
 }
 
 .graph-key i {
-    width: 9px;
-    height: 9px;
-    border-radius: 3px;
-    background: var(--accent);
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--primary);
 }
 
 .chart-scroll {
-    width: 100%;
     overflow-x: auto;
-    margin-top: 20px;
-}
-
-#performance-chart {
-    display: block;
-    height: 300px;
 }
 
 .graph-empty {
-    padding: 35px 10px;
-    color: var(--muted);
-    font-size: 11px;
+    padding: var(--space-12) var(--space-4);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    color: var(--text-muted);
     text-align: center;
 }
 
 .subject-results {
     display: grid;
-    gap: 10px;
-    margin-top: 17px;
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    gap: var(--space-3);
 }
 
 .subject-result {
-    padding: 15px;
-    border: 1px solid #efeff2;
-    border-radius: 11px;
+    min-width: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
 }
 
 .subject-result-header {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--space-3);
 }
 
 .subject-result-header h3 {
+    min-width: 0;
     margin: 0;
-    font-size: 12px;
+    font-size: var(--text-base);
+    font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .subject-average {
-    color: #5e59c3;
-    font-size: 13px;
-    font-weight: 700;
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-weight: 500;
 }
 
 .subject-result-meta {
-    margin: 7px 0 10px;
-    color: var(--muted);
-    font-size: 10px;
+    margin: var(--space-1) 0 var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
 }
 
 .progress-track {
     height: 6px;
     overflow: hidden;
-    border-radius: 99px;
-    background: #f0eff5;
+    border-radius: var(--radius-full);
+    background: var(--surface-active);
 }
 
 .progress-fill {
     height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, #aaa5ea, #706bd5);
-    transition: width 400ms ease;
+    background: var(--primary);
 }
 
 .type-averages {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
-    margin-top: 11px;
+    gap: var(--space-1);
+    margin-top: var(--space-3);
+}
+
+.type-averages:empty {
+    display: none;
 }
 
 .type-average {
-    padding: 5px 8px;
-    border-radius: 7px;
-    background: #f5f4fb;
-    color: #6c6988;
-    font-size: 9px;
+    padding: 1px var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+    text-transform: capitalize;
 }
 
-.page-message {
-    min-height: 14px;
-    color: #7772bc;
-    font-size: 11px;
+/* Keep the floating chat button from covering the last card. */
+.performance-content {
+    padding-bottom: 96px;
 }
 
-.ai-chat-open {
-    position: fixed;
-    right: 24px;
-    bottom: 24px;
-    z-index: 20;
-    display: flex;
-    min-height: 46px;
-    align-items: center;
-    gap: 9px;
-    padding: 0 17px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--accent);
-    box-shadow: 0 8px 24px rgba(72, 67, 159, .25);
-    color: white;
-    font-size: 12px;
-    font-weight: 650;
-    cursor: pointer;
-    text-decoration: none;
-}
-
-.ai-chat-open:hover {
-    background: #625dc7;
-}
-
-@media (max-width: 700px) {
-    .performance-content {
-        padding: 22px 15px;
-    }
-
-    .ai-chat-open {
-        right: 15px;
-        bottom: 15px;
-    }
-
+@media (max-width: 640px) {
     .performance-metrics {
-        gap: 8px;
-    }
-
-    .metric-card {
-        padding: 12px 10px;
-    }
-
-    .metric-label {
-        font-size: 8px;
-        letter-spacing: 0.04em;
-    }
-
-    .metric-value {
-        font-size: 22px;
-    }
-
-    .metric-caption {
-        font-size: 9px;
-    }
-
-    .graph-panel,
-    .results-panel {
-        padding: 17px;
-    }
-}
-
-@media (max-width: 480px) {
-    .performance-metrics {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .metric-card:last-child {
-        grid-column: 1 / -1;
-    }
-
-    .graph-heading {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .chart-scroll {
-        -webkit-overflow-scrolling: touch;
-        overscroll-behavior-x: contain;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
