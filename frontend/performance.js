@@ -1,8 +1,5 @@
 "use strict";
 
-const API_URL = window.APP_CONFIG.API_BASE_URL;
-const token = sessionStorage.getItem("access_token");
-
 const pageMessage = document.querySelector("#page-message");
 const chart = document.querySelector("#performance-chart");
 const chartScroll = document.querySelector("#chart-scroll");
@@ -10,26 +7,6 @@ const graphEmpty = document.querySelector("#graph-empty");
 const subjectResults = document.querySelector("#subject-results");
 
 let subjectsForChart = [];
-
-function goToLogin() {
-    sessionStorage.removeItem("access_token");
-    window.location.replace("login.html");
-}
-
-async function apiRequest(path) {
-    const response = await fetch(`${API_URL}${path}`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
-
-    if (response.status === 401) {
-        goToLogin();
-        throw new Error("Your login expired. Please log in again.");
-    }
-
-    return response;
-}
 
 async function loadProfile() {
     const response = await apiRequest("/api/auth/me");
@@ -218,7 +195,7 @@ window.addEventListener("resize", () => {
 });
 
 async function loadPerformancePage() {
-    if (!token) {
+    if (!signedIn) {
         goToLogin();
         return;
     }

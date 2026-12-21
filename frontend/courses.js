@@ -1,42 +1,11 @@
 "use strict";
 
-const API_URL = window.APP_CONFIG.API_BASE_URL;
-const token = sessionStorage.getItem("access_token");
-
 const pageMessage = document.querySelector("#page-message");
 const subjectForm = document.querySelector("#subject-form");
 const quizCountInput = document.querySelector("#quiz-count");
 const quizMarksFields = document.querySelector("#quiz-marks-fields");
 const subjectsList = document.querySelector("#subjects-list");
 const subjectCount = document.querySelector("#subject-count");
-
-function goToLogin() {
-    sessionStorage.removeItem("access_token");
-    window.location.replace("login.html");
-}
-
-async function apiRequest(path, options = {}) {
-    const response = await fetch(`${API_URL}${path}`, {
-        ...options,
-        headers: {
-            ...(options.body ? { "Content-Type": "application/json" } : {}),
-            Authorization: `Bearer ${token}`,
-            ...options.headers,
-        },
-    });
-
-    if (response.status === 401) {
-        goToLogin();
-        throw new Error("Your login expired. Please log in again.");
-    }
-
-    return response;
-}
-
-async function getErrorMessage(response, fallback) {
-    const result = await response.json().catch(() => ({}));
-    return result.detail || fallback;
-}
 
 function addQuizMarkFields() {
     const quizCount = Number(quizCountInput.value);
@@ -144,7 +113,7 @@ function createAssessmentRow(subject, assessment) {
 
             if (!response.ok) {
                 throw new Error(
-                    await getErrorMessage(response, "Could not save those marks."),
+                    await errorMessage(response, "Could not save those marks."),
                 );
             }
 
@@ -203,7 +172,7 @@ function createDateInput(subject, assessment) {
 
             if (!response.ok) {
                 throw new Error(
-                    await getErrorMessage(response, "Could not save that date."),
+                    await errorMessage(response, "Could not save that date."),
                 );
             }
 
@@ -305,7 +274,7 @@ async function removeSubject(subject) {
 
         if (!response.ok) {
             throw new Error(
-                await getErrorMessage(response, "Could not remove the course."),
+                await errorMessage(response, "Could not remove the course."),
             );
         }
 
@@ -335,7 +304,7 @@ async function loadSubjects() {
 
     if (!response.ok) {
         throw new Error(
-            await getErrorMessage(response, "Could not load your courses."),
+            await errorMessage(response, "Could not load your courses."),
         );
     }
 
@@ -465,7 +434,7 @@ async function completeSemester(semester) {
             body: JSON.stringify({ is_completed: true }),
         });
         if (!response.ok) {
-            throw new Error(await getErrorMessage(response, "Could not complete the semester."));
+            throw new Error(await errorMessage(response, "Could not complete the semester."));
         }
         pageMessage.innerHTML = "";
         pageMessage.append(
@@ -507,7 +476,7 @@ function createSemesterPicker(subject) {
                 body: JSON.stringify({ semester: input.value.trim() }),
             });
             if (!response.ok) {
-                throw new Error(await getErrorMessage(response, "Could not set the semester."));
+                throw new Error(await errorMessage(response, "Could not set the semester."));
             }
             pageMessage.textContent = `${subject.name} added to ${input.value.trim()}.`;
             await loadSubjects();
@@ -553,7 +522,7 @@ subjectForm.addEventListener("submit", async (event) => {
 
         if (!response.ok) {
             throw new Error(
-                await getErrorMessage(response, "Could not create the course."),
+                await errorMessage(response, "Could not create the course."),
             );
         }
 
@@ -574,7 +543,7 @@ subjectForm.addEventListener("submit", async (event) => {
 });
 
 async function startCoursesPage() {
-    if (!token) {
+    if (!signedIn) {
         goToLogin();
         return;
     }

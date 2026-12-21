@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app import ai_chat
+from app.ai_chat import context as chat_context, llm, quick_chat
 from app.database import Base
 from app.models import ChatConversation, Deadline, Subject, SubjectAssessment, User
 from app.schemas import ChatRequest
@@ -95,7 +95,7 @@ class AIChatTests(unittest.TestCase):
     def test_context_lists_only_own_unfinished_deadlines(self):
         self.add_deadlines()
 
-        context = ai_chat.get_student_academic_context(self.db, self.user)
+        context = chat_context.get_student_academic_context(self.db, self.user)
 
         self.assertEqual(context["today"], date.today().isoformat())
         upcoming = context["deadlines"]["upcoming"]
@@ -108,7 +108,7 @@ class AIChatTests(unittest.TestCase):
         self.add_deadlines()
         subject = self.db.query(Subject).filter_by(name="Biology").one()
 
-        context, _ = ai_chat.get_subject_context(
+        context, _ = chat_context.get_subject_context(
             self.db,
             ChatConversation(subject_id=subject.id),
             self.user,
@@ -123,9 +123,9 @@ class AIChatTests(unittest.TestCase):
     def test_chat_requires_server_api_key(self):
         request = ChatRequest(messages=[{"role": "user", "content": "Help me plan."}])
 
-        with patch.object(ai_chat.settings, "groq_api_key", None):
+        with patch.object(llm.settings, "groq_api_key", None):
             with self.assertRaises(HTTPException) as error:
-                ai_chat.chat(request, self.db, self.user)
+                quick_chat.chat(request, self.db, self.user)
 
         self.assertEqual(error.exception.status_code, 503)
 
@@ -137,20 +137,20 @@ class AIChatTests(unittest.TestCase):
         )
 
         with (
-            patch.object(ai_chat.settings, "groq_api_key", "test-key"),
-            patch.object(ai_chat, "ChatGroq", return_value=model) as chat_groq,
+            patch.object(llm.settings, "groq_api_key", "test-key"),
+            patch.object(llm, "ChatGroq", return_value=model) as chat_groq,
         ):
-            result = ai_chat.chat(request, self.db, self.user)
+            result = quick_chat.chat(request, self.db, self.user)
 
         chat_groq.assert_called_once_with(
-            model=ai_chat.settings.groq_model,
+            model=llm.settings.groq_model,
             api_key="test-key",
             timeout=30,
             max_retries=2,
             max_tokens=400,
         )
         messages = model.invoke.call_args.args[0]
-        self.assertEqual(messages[0].content, ai_chat.SYSTEM_PROMPT)
+        self.assertEqual(messages[0].content, llm.SYSTEM_PROMPT)
         context = messages[1].content.split("\n", maxsplit=1)[1]
         self.assertIn('"name": "Biology"', context)
         self.assertIn('"overall_average_percentage": 80.0', context)

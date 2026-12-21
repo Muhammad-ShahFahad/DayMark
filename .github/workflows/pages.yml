@@ -6,6 +6,7 @@ on:
     paths:
       - "frontend/**"
       - ".github/workflows/pages.yml"
+      - "scripts/csp.py"
   workflow_dispatch:
 
 permissions:
@@ -25,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Check the Content-Security-Policy is up to date
+        run: python3 scripts/csp.py --check
 
       - uses: actions/configure-pages@v6
 

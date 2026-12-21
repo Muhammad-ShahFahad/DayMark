@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://student-deadline-tracker-nroz.onrender.com http://localhost:8000 http://127.0.0.1:8000; frame-src blob:; object-src blob:; base-uri 'self'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AI Study Assistant — Daymark</title>
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
@@ -11,9 +12,14 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="chat-history.css" />
-    <script src="config.js?v=3" defer></script>
-    <script src="shell.js" defer></script>
-    <script src="chat-history.js" defer></script>
+    <script src="config.js?v=4" defer></script>
+    <script src="api.js?v=5" defer></script>
+    <script src="shell.js?v=5" defer></script>
+    <script src="chat-state.js?v=4" defer></script>
+    <script src="chat-messages.js?v=4" defer></script>
+    <script src="chat-sidebar.js?v=4" defer></script>
+    <script src="chat-composer.js?v=4" defer></script>
+    <script src="chat-history.js?v=5" defer></script>
 </head>
 
 <body data-view="assistant">

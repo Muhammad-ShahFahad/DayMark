@@ -21,3 +21,13 @@ dependencies = [
     "pgvector>=0.4",
     "pillow>=12",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Tests import the app and tests.* helpers from this folder.
+pythonpath = ["."]

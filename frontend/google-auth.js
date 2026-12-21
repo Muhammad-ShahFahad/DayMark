@@ -74,8 +74,10 @@ async function handleGoogleCredential(googleResponse) {
     googleAuth.setAttribute("aria-busy", "true");
 
     try {
+        // The API sets the login cookie and answers with the profile.
         const response = await fetch(`${GOOGLE_API_URL}/api/auth/google`, {
             method: "POST",
+            credentials: "include",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ credential: googleResponse.credential }),
         });
@@ -86,20 +88,8 @@ async function handleGoogleCredential(googleResponse) {
             return;
         }
 
-        sessionStorage.setItem("access_token", result.access_token);
-
-        const profileResponse = await fetch(`${GOOGLE_API_URL}/api/auth/me`, {
-            headers: { Authorization: `Bearer ${result.access_token}` },
-        });
-
-        if (!profileResponse.ok) {
-            sessionStorage.removeItem("access_token");
-            showGoogleMessage("Google authentication succeeded, but we couldn’t load your profile. Try again.");
-            return;
-        }
-
-        const profile = await profileResponse.json();
-        sessionStorage.setItem("welcome_name", profile.full_name);
+        localStorage.setItem("signed_in", "1");
+        sessionStorage.setItem("welcome_name", result.full_name);
         window.location.href = "welcome.html";
     } catch (error) {
         showGoogleMessage("Could not complete Google sign-in. Check your connection and try again.");

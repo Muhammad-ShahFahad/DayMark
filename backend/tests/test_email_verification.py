@@ -100,11 +100,11 @@ class EmailVerificationTests(unittest.TestCase):
             ),
             self.db,
         )
-        token = auth.login_user(
+        response = auth.login_user(
             LoginRequest(email=email, password="ExamplePass123"),
             self.db,
         )
-        self.assertTrue(token["access_token"])
+        self.assertIn("access_token=", response.headers["set-cookie"])
         self.assertIsNone(self.db.scalar(select(EmailVerification)))
 
     def test_resend_cooldown_and_expired_code_replacement(self):
@@ -177,11 +177,11 @@ class EmailVerificationTests(unittest.TestCase):
         )
 
         self._assert_login_fails("AttackerPass123")
-        token = auth.login_user(
+        response = auth.login_user(
             LoginRequest(email=self.squatted_email, password="VictimPass123"),
             self.db,
         )
-        self.assertTrue(token["access_token"])
+        self.assertIn("access_token=", response.headers["set-cookie"])
         user = self.db.scalar(select(User))
         self.assertEqual(user.full_name, "Victim")
 
@@ -216,12 +216,12 @@ class EmailVerificationTests(unittest.TestCase):
             patch.object(auth.jwt, "decode", return_value=claims),
         ):
             jwks_client.get_signing_key_from_jwt.return_value.key = "key"
-            token = auth.google_sign_in(
+            response = auth.google_sign_in(
                 GoogleCredentialRequest(credential="google-id-token"),
                 self.db,
             )
 
-        self.assertTrue(token["access_token"])
+        self.assertIn("access_token=", response.headers["set-cookie"])
         self._assert_login_fails("AttackerPass123")
         user = self.db.scalar(select(User))
         self.assertIsNone(user.hashed_password)

@@ -1,7 +1,5 @@
 "use strict";
 
-const API_URL = window.APP_CONFIG.API_BASE_URL;
-const token = sessionStorage.getItem("access_token");
 const params = new URLSearchParams(window.location.search);
 const subjectId = Number(params.get("subject_id"));
 const pageMessage = document.querySelector("#page-message");
@@ -25,29 +23,6 @@ const categories = {
     books_references: "Books and References",
     other_materials: "Other Materials",
 };
-
-function goToLogin() {
-    sessionStorage.removeItem("access_token");
-    window.location.replace("login.html");
-}
-
-async function apiRequest(path, options = {}) {
-    const headers = { Authorization: `Bearer ${token}`, ...options.headers };
-    if (options.body && !(options.body instanceof FormData)) {
-        headers["Content-Type"] = "application/json";
-    }
-    const response = await fetch(`${API_URL}${path}`, { ...options, headers });
-    if (response.status === 401) {
-        goToLogin();
-        throw new Error("Your login expired. Please log in again.");
-    }
-    return response;
-}
-
-async function errorMessage(response, fallback) {
-    const result = await response.json().catch(() => ({}));
-    return result.detail || fallback;
-}
 
 function formatDate(value) {
     return new Intl.DateTimeFormat(undefined, {
@@ -568,7 +543,7 @@ async function loadProfile() {
 }
 
 async function startSubjectLibrary() {
-    if (!token) {
+    if (!signedIn) {
         goToLogin();
         return;
     }

@@ -291,20 +291,14 @@ function confirmDelete({
             setDrawer(false);
         }
     });
-    menu.querySelector(".profile-logout").addEventListener("click", () => {
-        sessionStorage.removeItem("access_token");
-        window.location.replace("login.html");
-    });
+    menu.querySelector(".profile-logout").addEventListener("click", logOut);
 
     refreshSidebarAvatar();
 
     // Show how many friend requests are waiting next to "Friends".
-    const token = sessionStorage.getItem("access_token");
     const friendsLink = sidebar.querySelector('a[href="friends.html"]');
-    if (token && friendsLink && window.APP_CONFIG) {
-        fetch(`${window.APP_CONFIG.API_BASE_URL}/api/social/friends/requests/count`, {
-            headers: { Authorization: `Bearer ${token}` },
-        })
+    if (signedIn && friendsLink) {
+        apiRequest("/api/social/friends/requests/count")
             .then((response) => (response.ok ? response.json() : null))
             .then((result) => {
                 if (!result || !result.incoming) return;
@@ -321,18 +315,15 @@ function confirmDelete({
 // Shows the student's profile picture in the sidebar account menu, or their
 // initial when they have none. Called again after the picture changes.
 function refreshSidebarAvatar() {
-    const token = sessionStorage.getItem("access_token");
     const holder = document.querySelector(".profile-menu-button .avatar");
-    if (!token || !holder || !window.APP_CONFIG) return;
-    const base = window.APP_CONFIG.API_BASE_URL;
-    const headers = { Authorization: `Bearer ${token}` };
-    fetch(`${base}/api/social/profile`, { headers })
+    if (!signedIn || !holder) return;
+    apiRequest("/api/social/profile")
         .then((response) => (response.ok ? response.json() : null))
         .then((profile) => {
             holder.querySelector("img")?.remove();
             holder.classList.remove("has-image");
             if (!profile || !profile.avatar_url) return null;
-            return fetch(`${base}${profile.avatar_url}`, { headers })
+            return apiRequest(profile.avatar_url)
                 .then((response) => (response.ok ? response.blob() : null))
                 .then((blob) => {
                     if (!blob) return;

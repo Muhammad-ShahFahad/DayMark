@@ -1,10 +1,7 @@
 "use strict";
 
-// Shared by the Friends, Profile, and Shared Materials pages: API access,
-// person cards, shared-document cards, and the report dialog.
-
-const API_URL = window.APP_CONFIG.API_BASE_URL;
-const token = sessionStorage.getItem("access_token");
+// Shared by the Friends, Profile, and Shared Materials pages: person cards,
+// shared-document cards, and the report dialog. API access is in api.js.
 
 const CATEGORY_LABELS = {
     lecture_notes: "Lecture Notes",
@@ -13,36 +10,6 @@ const CATEGORY_LABELS = {
     books_references: "Books & References",
     other_materials: "Other",
 };
-
-function goToLogin() {
-    sessionStorage.removeItem("access_token");
-    window.location.replace("login.html");
-}
-
-async function apiRequest(path, options = {}) {
-    const headers = { Authorization: `Bearer ${token}`, ...options.headers };
-    // JSON bodies only: FormData uploads must let the browser set the boundary.
-    if (typeof options.body === "string") headers["Content-Type"] = "application/json";
-    const response = await fetch(`${API_URL}${path}`, { ...options, headers });
-    if (response.status === 401) {
-        goToLogin();
-        throw new Error("Your login expired. Please log in again.");
-    }
-    return response;
-}
-
-async function errorMessage(response, fallback) {
-    const result = await response.json().catch(() => ({}));
-    if (Array.isArray(result.detail)) return result.detail[0]?.msg || fallback;
-    return result.detail || fallback;
-}
-
-// Calls the API and returns parsed JSON (or null for 204); throws a readable error.
-async function apiJson(path, options = {}, fallback = "Something went wrong.") {
-    const response = await apiRequest(path, options);
-    if (!response.ok) throw new Error(await errorMessage(response, fallback));
-    return response.status === 204 ? null : response.json();
-}
 
 function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -65,7 +32,7 @@ function initials(name) {
     return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 }
 
-// Profile pictures need the login token, so they are fetched rather than
+// Profile pictures need the login cookie, so they are fetched rather than
 // linked, and each versioned URL is fetched only once per page.
 const avatarCache = new Map();
 
@@ -108,7 +75,7 @@ function setPageMessage(text, isError = false) {
 }
 
 async function loadShellUser() {
-    if (!token) {
+    if (!signedIn) {
         goToLogin();
         throw new Error("Please log in.");
     }

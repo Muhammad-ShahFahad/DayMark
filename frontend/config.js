@@ -1,8 +1,10 @@
 "use strict";
 
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+// Locally the API is reached on the page's own host name, so the login cookie
+// is same-site: localhost:5500 talks to localhost:8000, never 127.0.0.1:8000.
 const apiBaseUrl = localHosts.has(window.location.hostname)
-    ? "http://127.0.0.1:8000"
+    ? `http://${window.location.hostname}:8000`
     : "https://student-deadline-tracker-nroz.onrender.com";
 
 window.APP_CONFIG = {

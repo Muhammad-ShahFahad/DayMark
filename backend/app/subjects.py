@@ -10,7 +10,8 @@ from app.cache import (
 )
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.library import delete_subject_data, get_owned_subject, remove_stored_files
+from app.library.access import get_owned_subject
+from app.library.cleanup import delete_subject_data, remove_stored_files
 from app.models import Semester, Subject, SubjectAssessment, User
 from app.schemas import (
     AssessmentUpdate,

@@ -1,39 +1,10 @@
 "use strict";
 
-const API_URL = window.APP_CONFIG.API_BASE_URL;
-const token = sessionStorage.getItem("access_token");
 const pageMessage = document.querySelector("#page-message");
 const deleteAccountButton = document.querySelector("#delete-account-button");
 
-function goToLogin() {
-    sessionStorage.removeItem("access_token");
-    window.location.replace("login.html");
-}
-
-async function apiRequest(path, options = {}) {
-    const response = await fetch(`${API_URL}${path}`, {
-        ...options,
-        headers: {
-            Authorization: `Bearer ${token}`,
-            ...options.headers,
-        },
-    });
-
-    if (response.status === 401) {
-        goToLogin();
-        throw new Error("Your login expired. Please log in again.");
-    }
-
-    return response;
-}
-
-async function getErrorMessage(response, fallback) {
-    const result = await response.json().catch(() => ({}));
-    return result.detail || fallback;
-}
-
 async function loadAccount() {
-    if (!token) {
+    if (!signedIn) {
         goToLogin();
         return;
     }
@@ -75,11 +46,11 @@ deleteAccountButton.addEventListener("click", async () => {
         const response = await apiRequest("/api/auth/me", { method: "DELETE" });
         if (!response.ok) {
             throw new Error(
-                await getErrorMessage(response, "Could not delete your account."),
+                await errorMessage(response, "Could not delete your account."),
             );
         }
 
-        sessionStorage.removeItem("access_token");
+        localStorage.removeItem(SIGNED_IN_KEY);
         window.location.replace("index.html");
     } catch (error) {
         deleteAccountButton.disabled = false;

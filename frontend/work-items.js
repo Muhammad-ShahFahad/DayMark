@@ -1,7 +1,5 @@
 "use strict";
 
-const API_URL = window.APP_CONFIG.API_BASE_URL;
-const token = sessionStorage.getItem("access_token");
 const pageName = document.body.dataset.page;
 const listElement = document.querySelector("#work-list");
 const countElement = document.querySelector("#work-count");
@@ -20,28 +18,6 @@ let subjects = [];
 let statusFilter = "upcoming";
 const now = new Date();
 let calendarMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-function goToLogin() {
-    sessionStorage.removeItem("access_token");
-    window.location.replace("login.html");
-}
-
-async function apiRequest(path, options = {}) {
-    const headers = { Authorization: `Bearer ${token}`, ...options.headers };
-    if (options.body) headers["Content-Type"] = "application/json";
-    const response = await fetch(`${API_URL}${path}`, { ...options, headers });
-    if (response.status === 401) {
-        goToLogin();
-        throw new Error("Your login expired. Please log in again.");
-    }
-    return response;
-}
-
-async function responseError(response, fallback) {
-    const result = await response.json().catch(() => ({}));
-    if (Array.isArray(result.detail)) return result.detail[0]?.msg || fallback;
-    return result.detail || fallback;
-}
 
 function parseDate(value) {
     const [year, month, day] = value.split("-").map(Number);
@@ -103,7 +79,7 @@ async function setCompleted(item, completed) {
             method: "PATCH",
             body: JSON.stringify({ completed }),
         });
-        if (!response.ok) throw new Error(await responseError(response, "Could not update this item."));
+        if (!response.ok) throw new Error(await errorMessage(response, "Could not update this item."));
         const updated = await response.json();
         deadlines = deadlines.map((entry) => entry.id === updated.id ? updated : entry);
         setMessage(completed ? `“${item.title}” marked complete.` : `“${item.title}” reopened.`);
@@ -125,7 +101,7 @@ async function deleteItem(item) {
     }
     try {
         const response = await apiRequest(`/api/deadlines/${item.id}`, { method: "DELETE" });
-        if (!response.ok) throw new Error(await responseError(response, "Could not delete this item."));
+        if (!response.ok) throw new Error(await errorMessage(response, "Could not delete this item."));
         deadlines = deadlines.filter((entry) => entry.id !== item.id);
         setMessage(`“${item.title}” deleted.`);
         render();
@@ -427,7 +403,7 @@ function buildAddForm(config) {
                     priority: priority.value,
                 }),
             });
-            if (!response.ok) throw new Error(await responseError(response, `Could not add this ${config.noun}.`));
+            if (!response.ok) throw new Error(await errorMessage(response, `Could not add this ${config.noun}.`));
             const created = await response.json();
             deadlines.push(created);
             title.value = "";
@@ -517,7 +493,7 @@ function buildPageControls() {
 }
 
 async function loadPage() {
-    if (!token) {
+    if (!signedIn) {
         goToLogin();
         return;
     }

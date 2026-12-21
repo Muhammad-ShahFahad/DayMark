@@ -12,7 +12,9 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile
 
-from app import ai_chat, embeddings, library
+from app import embeddings
+from app.ai_chat import conversations, llm, retrieval
+from app.library import documents as library_documents
 from app.database import Base
 from app.embeddings import EMBEDDING_DIMENSIONS
 from app.models import (
@@ -177,7 +179,7 @@ class SqliteRetrievalTests(RetrievalFixture, unittest.TestCase):
         self.temp_dir.cleanup()
 
     def upload(self, content: bytes):
-        return library.upload_documents(
+        return library_documents.upload_documents(
             self.subject.id,
             [UploadFile(filename="Lecture.txt", file=io.BytesIO(content))],
             "lecture_notes",
@@ -224,7 +226,7 @@ class SqliteRetrievalTests(RetrievalFixture, unittest.TestCase):
             "Normalization",
             ["Normalization removes duplicate data.", "Keys identify each row."],
         )
-        context, sources = ai_chat.get_document_context(
+        context, sources = retrieval.get_document_context(
             self.db,
             self.conversation,
             self.owner,
@@ -245,7 +247,7 @@ class SqliteRetrievalTests(RetrievalFixture, unittest.TestCase):
             "Week 2",
             [f"Week two topic {index}" for index in range(10)],
         )
-        context, sources = ai_chat.get_document_context(
+        context, sources = retrieval.get_document_context(
             self.db,
             self.conversation,
             self.owner,
@@ -255,12 +257,12 @@ class SqliteRetrievalTests(RetrievalFixture, unittest.TestCase):
         self.assertEqual(set(sources), {"Week 1", "Week 2"})
         self.assertLessEqual(
             context.count("[Source:"),
-            ai_chat.COVERAGE_RELEVANT_LIMIT + ai_chat.COVERAGE_SPREAD_LIMIT,
+            retrieval.COVERAGE_RELEVANT_LIMIT + retrieval.COVERAGE_SPREAD_LIMIT,
         )
 
     def test_selected_document_is_sent_whole_only_when_short(self):
         short = self.add_document(self.db, "Short", ["Brief note on keys."])
-        context, _ = ai_chat.get_document_context(
+        context, _ = retrieval.get_document_context(
             self.db,
             self.conversation,
             self.owner,
@@ -270,14 +272,14 @@ class SqliteRetrievalTests(RetrievalFixture, unittest.TestCase):
 
         long_chunks = [f"chapter{index} " + "x" * 1100 for index in range(20)]
         long = self.add_document(self.db, "Long", long_chunks)
-        context, sources = ai_chat.get_document_context(
+        context, sources = retrieval.get_document_context(
             self.db,
             self.conversation,
             self.owner,
             PersistentChatRequest(content="Explain chapter7", document_id=long.id),
         )
         self.assertIn("chapter7 ", context)
-        self.assertLess(len(context), ai_chat.FULL_DOCUMENT_CHAR_LIMIT)
+        self.assertLess(len(context), retrieval.FULL_DOCUMENT_CHAR_LIMIT)
         self.assertEqual(sources, ["Long"])
         self.assertNotIn("Short", context)
 
@@ -317,7 +319,7 @@ class PgvectorSearchTests(RetrievalFixture, unittest.TestCase):
     def test_backfills_embeddings_and_ranks_by_meaning(self):
         request = PersistentChatRequest(content="How do I get rid of duplicate rows?")
         with patch.object(embeddings, "embed_texts", side_effect=fake_embed_texts):
-            ids = ai_chat.semantic_chunk_ids(
+            ids = retrieval.semantic_chunk_ids(
                 self.db,
                 [
                     SubjectDocumentChunk.owner_id == self.owner.id,
@@ -343,11 +345,11 @@ class PgvectorSearchTests(RetrievalFixture, unittest.TestCase):
         model.invoke.return_value = SimpleNamespace(content="Use normalization.")
         with (
             patch.object(embeddings, "embed_texts", side_effect=fake_embed_texts),
-            patch.object(ai_chat.settings, "groq_api_key", "test-key"),
-            patch.object(ai_chat, "ChatGroq", return_value=model),
-            patch.object(ai_chat, "SEARCH_CHUNK_LIMIT", 1),
+            patch.object(llm.settings, "groq_api_key", "test-key"),
+            patch.object(llm, "ChatGroq", return_value=model),
+            patch.object(retrieval, "SEARCH_CHUNK_LIMIT", 1),
         ):
-            turn = ai_chat.send_persistent_message(
+            turn = conversations.send_persistent_message(
                 self.conversation.id,
                 PersistentChatRequest(content="How do I get rid of duplicate rows?"),
                 self.db,
@@ -365,7 +367,7 @@ class PgvectorSearchTests(RetrievalFixture, unittest.TestCase):
             "embed_texts",
             side_effect=embeddings.EmbeddingError("down"),
         ):
-            context, sources = ai_chat.get_document_context(
+            context, sources = retrieval.get_document_context(
                 self.db,
                 self.conversation,
                 self.owner,

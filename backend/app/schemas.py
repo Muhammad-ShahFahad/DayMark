@@ -67,11 +67,6 @@ class EmailResendRequest(BaseModel):
     email: EmailStr
 
 
-class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-
-
 class DeadlineCreate(BaseModel):
     title: str = Field(min_length=1, max_length=150)
     course: str | None = Field(default=None, max_length=100)

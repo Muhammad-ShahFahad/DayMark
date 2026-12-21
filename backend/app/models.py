@@ -52,7 +52,7 @@ class User(Base):
     )
 
     # Public profile. The username is assigned on first use of a social
-    # feature (see app.social.ensure_username), so older accounts need no
+    # feature (see app.social.relationships.ensure_username), so older accounts need no
     # backfill. Email is never shown to other students.
     username: Mapped[str | None] = mapped_column(
         String(30),

@@ -1,8 +1,9 @@
 "use strict";
 
-const token = sessionStorage.getItem("access_token");
+// The login cookie is HttpOnly; this flag only records that a login happened.
+const signedIn = localStorage.getItem("signed_in") === "1";
 
-if (!token) {
+if (!signedIn) {
     window.location.replace("login.html");
 } else {
     window.setTimeout(() => {

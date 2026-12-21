@@ -11,7 +11,9 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile
 
-from app import ai_chat, cache, embeddings, library
+from app import cache, embeddings
+from app.ai_chat import artifacts, conversations, llm
+from app.library import access, documents as library_documents, summaries
 from app.database import Base
 from tests.fake_storage import fake_storage
 from tests.fake_redis import FakeRedis
@@ -84,19 +86,19 @@ class SubjectLibraryTests(unittest.TestCase):
         self.db.add(document)
         self.db.commit()
 
-        result = library.list_library(db=self.db, current_user=self.owner)
+        result = summaries.list_library(db=self.db, current_user=self.owner)
         by_id = {subject.id: subject for subject in result}
 
         self.assertEqual(by_id[self.subject.id].document_count, 1)
         self.assertEqual(by_id[self.subject.id].note_count, 1)
         self.assertEqual(by_id[self.subject.id].recent_material, "Normalization notes")
         self.assertNotIn(self.private_subject.id, by_id)
-        other_subjects = library.list_library(db=self.db, current_user=self.other)
+        other_subjects = summaries.list_library(db=self.db, current_user=self.other)
         self.assertEqual([subject.id for subject in other_subjects], [self.private_subject.id])
 
     def test_library_summary_is_cached_until_a_write_clears_it(self):
         with patch.object(cache, "redis_client", FakeRedis()) as redis:
-            first = library.list_library(db=self.db, current_user=self.owner)
+            first = summaries.list_library(db=self.db, current_user=self.owner)
             self.assertIn(cache.user_cache_key("library", self.owner.id), redis.values)
 
             # A change made behind the API is not seen: the summary is cached.
@@ -115,7 +117,7 @@ class SubjectLibraryTests(unittest.TestCase):
                 )
             )
             self.db.commit()
-            cached = library.list_library(db=self.db, current_user=self.owner)
+            cached = summaries.list_library(db=self.db, current_user=self.owner)
             self.assertEqual(
                 [item.model_dump() for item in cached],
                 [item.model_dump() for item in first],
@@ -123,7 +125,7 @@ class SubjectLibraryTests(unittest.TestCase):
 
             # Uploading through the API clears the entry, so both documents show.
             with fake_storage():
-                library.upload_documents(
+                library_documents.upload_documents(
                     self.subject.id,
                     [UploadFile(filename="Week 2.txt", file=io.BytesIO(b"Joins."))],
                     "lecture_notes",
@@ -132,14 +134,14 @@ class SubjectLibraryTests(unittest.TestCase):
                     self.owner,
                 )
             self.assertNotIn(cache.user_cache_key("library", self.owner.id), redis.values)
-            summary = library.get_subject_library(self.subject.id, self.db, self.owner)
+            summary = summaries.get_subject_library(self.subject.id, self.db, self.owner)
             self.assertEqual(summary.document_count, 2)
             self.assertEqual(summary.recent_material, "Week 2")
 
     def test_upload_extracts_text_and_delete_removes_file(self):
         with fake_storage() as stored:
             documents = (
-                library.upload_documents(
+                library_documents.upload_documents(
                     self.subject.id,
                     [
                         UploadFile(
@@ -176,11 +178,11 @@ class SubjectLibraryTests(unittest.TestCase):
                 stored.objects[storage_key],
                 (b"Normalization and relational keys.", "text/plain; charset=utf-8"),
             )
-            response = library.get_document_file(
+            response = library_documents.get_document_file(
                 self.subject.id, documents[0].id, False, self.db, self.owner
             )
             self.assertEqual(response.body, b"Normalization and relational keys.")
-            result = library.update_document(
+            result = library_documents.update_document(
                 self.subject.id,
                 documents[0].id,
                 SubjectDocumentUpdate(is_archived=True),
@@ -189,7 +191,7 @@ class SubjectLibraryTests(unittest.TestCase):
             )
             self.assertTrue(result.is_archived)
 
-            library.delete_document(
+            library_documents.delete_document(
                 self.subject.id,
                 documents[0].id,
                 self.db,
@@ -214,11 +216,11 @@ class SubjectLibraryTests(unittest.TestCase):
         self.db.commit()
 
         with self.assertRaises(HTTPException) as error:
-            library.get_owned_subject(self.db, self.subject.id, self.other.id)
+            access.get_owned_subject(self.db, self.subject.id, self.other.id)
         self.assertEqual(error.exception.status_code, 404)
 
         with self.assertRaises(HTTPException) as error:
-            library.get_owned_document(
+            access.get_owned_document(
                 self.db,
                 self.subject.id,
                 document.id,
@@ -265,7 +267,7 @@ class SubjectLibraryTests(unittest.TestCase):
         )
         self.db.commit()
 
-        results = ai_chat.list_conversations(
+        results = conversations.list_conversations(
             subject_id=None,
             scope="all",
             search="canonical keys",
@@ -277,7 +279,7 @@ class SubjectLibraryTests(unittest.TestCase):
         self.assertEqual([item.id for item in results], [matching.id])
 
     def test_subject_chat_persists_turns_and_uses_only_its_subject_documents(self):
-        conversation = ai_chat.create_conversation(
+        conversation = conversations.create_conversation(
             ChatConversationCreate(subject_id=self.subject.id),
             self.db,
             self.owner,
@@ -337,10 +339,10 @@ class SubjectLibraryTests(unittest.TestCase):
             action="explain",
         )
         with (
-            patch.object(ai_chat.settings, "groq_api_key", "test-key"),
-            patch.object(ai_chat, "ChatGroq", return_value=model),
+            patch.object(llm.settings, "groq_api_key", "test-key"),
+            patch.object(llm, "ChatGroq", return_value=model),
         ):
-            turn = ai_chat.send_persistent_message(
+            turn = conversations.send_persistent_message(
                 conversation.id,
                 request,
                 self.db,
@@ -354,7 +356,7 @@ class SubjectLibraryTests(unittest.TestCase):
         self.assertEqual(turn.user_message.content, request.content)
         self.assertEqual(turn.assistant_message.content, model.invoke.return_value.content)
 
-        saved_messages = ai_chat.get_conversation_messages(
+        saved_messages = conversations.get_conversation_messages(
             conversation.id,
             self.db,
             self.owner,
@@ -366,12 +368,12 @@ class SubjectLibraryTests(unittest.TestCase):
         )
 
         with self.assertRaises(HTTPException) as error:
-            ai_chat.get_owned_conversation(self.db, conversation.id, self.other.id)
+            conversations.get_owned_conversation(self.db, conversation.id, self.other.id)
         self.assertEqual(error.exception.status_code, 404)
 
     def test_conversation_creation_rejects_another_students_subject(self):
         with self.assertRaises(HTTPException) as error:
-            ai_chat.create_conversation(
+            conversations.create_conversation(
                 ChatConversationCreate(subject_id=self.private_subject.id),
                 self.db,
                 self.owner,
@@ -379,7 +381,7 @@ class SubjectLibraryTests(unittest.TestCase):
         self.assertEqual(error.exception.status_code, 404)
 
     def test_generated_artifact_download_is_a_pdf(self):
-        conversation = ai_chat.create_conversation(
+        conversation = conversations.create_conversation(
             ChatConversationCreate(subject_id=self.subject.id),
             self.db,
             self.owner,
@@ -395,7 +397,7 @@ class SubjectLibraryTests(unittest.TestCase):
         self.db.commit()
         self.db.refresh(artifact)
 
-        response = ai_chat.download_generated_artifact(
+        response = artifacts.download_generated_artifact(
             artifact.id,
             self.db,
             self.owner,
@@ -406,7 +408,7 @@ class SubjectLibraryTests(unittest.TestCase):
         self.assertIn(".pdf", response.headers["content-disposition"])
 
     def test_artifact_title_markup_is_escaped_in_pdf(self):
-        conversation = ai_chat.create_conversation(
+        conversation = conversations.create_conversation(
             ChatConversationCreate(subject_id=self.subject.id),
             self.db,
             self.owner,
@@ -424,7 +426,7 @@ class SubjectLibraryTests(unittest.TestCase):
         self.db.refresh(artifact)
 
         with patch("urllib.request.urlopen") as urlopen:
-            response = ai_chat.download_generated_artifact(
+            response = artifacts.download_generated_artifact(
                 artifact.id,
                 self.db,
                 self.owner,

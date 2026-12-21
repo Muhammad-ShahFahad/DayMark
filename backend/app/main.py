@@ -33,12 +33,10 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        origin.strip().rstrip("/")
-        for origin in settings.frontend_origins.split(",")
-        if origin.strip()
-    ],
-    allow_credentials=False,
+    allow_origins=settings.allowed_origins,
+    # The login token travels in an HttpOnly cookie, which the browser only
+    # sends cross-origin when credentials are allowed.
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )

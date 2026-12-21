@@ -22,7 +22,7 @@ from app import storage
 from app.cache import invalidate_user_cache
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.library import delete_document
+from app.library.documents import delete_document
 from app.models import DocumentLike, SavedDocument, Semester, Subject, SubjectDocument, User
 from app.schemas import (
     DocumentCategory,
@@ -31,13 +31,12 @@ from app.schemas import (
     SharedDocumentPage,
     SharedDocumentResponse,
 )
-from app.social import (
-    avatar_url,
+from app.social.avatars import avatar_url
+from app.social.course_codes import normalize_course_code, normalized_code_column
+from app.social.relationships import (
     blocked_either_way_query,
     ensure_username,
     friend_ids_query,
-    normalize_course_code,
-    normalized_code_column,
 )
 
 router = APIRouter(prefix="/api/shared", tags=["shared materials"])

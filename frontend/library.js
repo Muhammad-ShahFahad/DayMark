@@ -1,7 +1,5 @@
 "use strict";
 
-const API_URL = window.APP_CONFIG.API_BASE_URL;
-const token = sessionStorage.getItem("access_token");
 const subjectGrid = document.querySelector("#library-subjects");
 const pageMessage = document.querySelector("#page-message");
 const uploadSection = document.querySelector("#quick-upload");
@@ -13,23 +11,6 @@ const uploadFileNames = document.querySelector("#upload-file-names");
 const uploadButton = document.querySelector("#quick-upload-button");
 const MAX_FILES = 8;
 const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".png", ".jpg", ".jpeg", ".txt"];
-
-function goToLogin() {
-    sessionStorage.removeItem("access_token");
-    window.location.replace("login.html");
-}
-
-async function apiRequest(path, options = {}) {
-    const response = await fetch(`${API_URL}${path}`, {
-        ...options,
-        headers: { Authorization: `Bearer ${token}`, ...options.headers },
-    });
-    if (response.status === 401) {
-        goToLogin();
-        throw new Error("Your login expired. Please log in again.");
-    }
-    return response;
-}
 
 function formatDate(value) {
     if (!value) return "No activity yet";
@@ -270,7 +251,7 @@ async function loadProfile() {
 }
 
 async function startLibrary() {
-    if (!token) {
+    if (!signedIn) {
         goToLogin();
         return;
     }

@@ -33,8 +33,10 @@ loginForm.addEventListener("submit", async (event) => {
     submitButton.textContent = "Logging in…";
 
     try {
+        // The API sets the login cookie and answers with the profile.
         const response = await fetch(`${API_URL}/api/auth/login`, {
             method: "POST",
+            credentials: "include",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email, password }),
         });
@@ -46,24 +48,9 @@ loginForm.addEventListener("submit", async (event) => {
             return;
         }
 
-        sessionStorage.setItem("access_token", result.access_token);
+        localStorage.setItem("signed_in", "1");
+        sessionStorage.setItem("welcome_name", result.full_name);
 
-        const profileResponse = await fetch(`${API_URL}/api/auth/me`, {
-            headers: {
-                Authorization: `Bearer ${result.access_token}`,
-            },
-        });
-
-        if (!profileResponse.ok) {
-            sessionStorage.removeItem("access_token");
-            showMessage("Login worked, but we couldn’t load your profile. Try again.", "error");
-            return;
-        }
-
-        const profile = await profileResponse.json();
-        sessionStorage.setItem("welcome_name", profile.full_name);
-
-        // Navigate in this same tab so sessionStorage is available to the dashboard.
         window.location.href = "welcome.html";
     } catch (error) {
         showMessage(

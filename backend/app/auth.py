@@ -6,6 +6,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import JSONResponse
 from jwt import PyJWKClient
 from jwt.exceptions import InvalidTokenError, PyJWKClientConnectionError, PyJWKClientError
 from pydantic import EmailStr, TypeAdapter, ValidationError
@@ -18,7 +19,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.email_service import ensure_email_delivery_configured, send_verification_code
-from app.library import delete_document_reactions, remove_stored_files
+from app.library.cleanup import delete_document_reactions, remove_stored_files
 from app.rate_limit import (
     DAY,
     HOUR,
@@ -50,11 +51,15 @@ from app.schemas import (
     EmailVerificationRequest,
     GoogleCredentialRequest,
     LoginRequest,
-    TokenResponse,
     UserCreate,
     UserResponse,
 )
-from app.security import create_access_token, hash_password, verify_password
+from app.security import (
+    create_access_token,
+    hash_password,
+    session_cookie,
+    verify_password,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
 google_jwks_client = PyJWKClient(
@@ -260,7 +265,7 @@ def resend_verification_code(
 
 @router.post(
     "/login",
-    response_model=TokenResponse,
+    response_model=UserResponse,
     dependencies=[Depends(limit_by_ip("login", 30, 5 * MINUTE))],
 )
 def login_user(
@@ -294,17 +299,12 @@ def login_user(
             detail="Please verify your Gmail address before logging in.",
         )
 
-    token = create_access_token(user.id)
-
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-    }
+    return _start_session(user)
 
 
 @router.post(
     "/google",
-    response_model=TokenResponse,
+    response_model=UserResponse,
     dependencies=[Depends(limit_by_ip("google", 30, 5 * MINUTE))],
 )
 def google_sign_in(
@@ -422,10 +422,15 @@ def google_sign_in(
         user.is_verified = True
         db.commit()
 
-    return {
-        "access_token": create_access_token(user.id),
-        "token_type": "bearer",
-    }
+    return _start_session(user)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def log_out():
+    # Page scripts cannot touch the HttpOnly cookie, so the API clears it.
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    response.headers.append("set-cookie", session_cookie(None))
+    return response
 
 
 @router.get("/me", response_model=UserResponse)
@@ -523,7 +528,16 @@ def delete_my_account(
                 "could not be removed."
             ),
         )
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return log_out()
+
+
+def _start_session(user: User) -> JSONResponse:
+    """The signed-in student's profile, with the login token set as a cookie.
+
+    The token never appears in the body, so no page script can read it."""
+    response = JSONResponse(UserResponse.model_validate(user).model_dump(mode="json"))
+    response.headers.append("set-cookie", session_cookie(create_access_token(user.id)))
+    return response
 
 
 def _issue_verification_code(

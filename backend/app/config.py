@@ -10,6 +10,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5500,http://localhost:5500"
     )
     access_token_expire_minutes: int = 30
+    # The login cookie is sent cross-site (GitHub Pages to Render), which needs
+    # Secure + SameSite=None. Set false only for local development over plain
+    # http, where the page and the API share a host name.
+    auth_cookie_secure: bool = True
     redis_url: str = "redis://localhost:6379/0"
     # Every write clears the affected cache entries, so the TTL only bounds how
     # long a missed invalidation (e.g. Redis down during a write) can persist.
@@ -47,6 +51,15 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        """The frontend origins allowed to call the API with the login cookie."""
+        return [
+            origin.strip().rstrip("/")
+            for origin in self.frontend_origins.split(",")
+            if origin.strip()
+        ]
 
 
 settings = Settings()

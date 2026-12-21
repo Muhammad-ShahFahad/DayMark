@@ -2,8 +2,6 @@
 
 // Dashboard: a read-mostly overview. Detailed editing lives on the
 // Assignments, Examinations, My Courses, and My Library pages.
-const API_URL = window.APP_CONFIG.API_BASE_URL;
-const token = sessionStorage.getItem("access_token");
 
 const pageMessage = document.querySelector("#page-message");
 const addDialog = document.querySelector("#add-dialog");
@@ -17,39 +15,6 @@ const state = {
     library: [],
     conversations: [],
 };
-
-function goToLogin() {
-    sessionStorage.removeItem("access_token");
-    window.location.replace("login.html");
-}
-
-async function apiRequest(path, options = {}) {
-    const response = await fetch(`${API_URL}${path}`, {
-        ...options,
-        headers: {
-            ...(options.body ? { "Content-Type": "application/json" } : {}),
-            Authorization: `Bearer ${token}`,
-            ...options.headers,
-        },
-    });
-    if (response.status === 401) {
-        goToLogin();
-        throw new Error("Your login expired. Please log in again.");
-    }
-    return response;
-}
-
-async function getJson(path) {
-    const response = await apiRequest(path);
-    if (!response.ok) throw new Error(`Request failed: ${path}`);
-    return response.json();
-}
-
-async function getErrorMessage(response, fallback) {
-    const result = await response.json().catch(() => ({}));
-    if (Array.isArray(result.detail)) return result.detail[0]?.msg || fallback;
-    return result.detail || fallback;
-}
 
 /* ---------- Dates ---------- */
 
@@ -200,7 +165,7 @@ async function completeItem(item, checkbox) {
             method: "PATCH",
             body: JSON.stringify({ completed: true }),
         });
-        if (!response.ok) throw new Error(await getErrorMessage(response, "Could not update this item."));
+        if (!response.ok) throw new Error(await errorMessage(response, "Could not update this item."));
         const updated = await response.json();
         state.deadlines = state.deadlines.map((entry) => entry.id === updated.id ? updated : entry);
         pageMessage.textContent = `Nice work, “${item.title}” is done.`;
@@ -553,7 +518,7 @@ addForm.addEventListener("submit", async (event) => {
                 priority: data.get("priority"),
             }),
         });
-        if (!response.ok) throw new Error(await getErrorMessage(response, "Could not add the deadline."));
+        if (!response.ok) throw new Error(await errorMessage(response, "Could not add the deadline."));
         const created = await response.json();
         state.deadlines.push(created);
         addDialog.close();
@@ -581,18 +546,18 @@ function renderAll() {
 }
 
 async function loadDashboard() {
-    if (!token) {
+    if (!signedIn) {
         goToLogin();
         return;
     }
 
     // Each section loads independently so one failing request doesn't blank the page.
     const [user, deadlines, performance, library, conversations] = await Promise.allSettled([
-        getJson("/api/auth/me"),
-        getJson("/api/deadlines"),
-        getJson("/api/performance/summary"),
-        getJson("/api/library"),
-        getJson("/api/ai/conversations?limit=1"),
+        apiJson("/api/auth/me"),
+        apiJson("/api/deadlines"),
+        apiJson("/api/performance/summary"),
+        apiJson("/api/library"),
+        apiJson("/api/ai/conversations?limit=1"),
     ]);
 
     if (user.status === "fulfilled") {
