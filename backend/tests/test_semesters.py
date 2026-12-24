@@ -15,7 +15,7 @@ from app import cache
 from app.database import Base, get_db
 from app.dependencies import get_current_user
 from app.main import app
-from app.models import Semester, SubjectDocument, User
+from app.models import Semester, Subject, SubjectDocument, User
 from tests.fake_redis import FakeRedis
 
 
@@ -143,6 +143,34 @@ class SemesterApiTests(unittest.TestCase):
         self.assertEqual(course["document_count"], 1)
         self.assertEqual(course["shared_document_count"], 0)
 
+    def test_performance_covers_current_courses_only(self):
+        def summary():
+            data = self.client.get("/api/performance/summary").json()
+            return (
+                [subject["subject_name"] for subject in data["subjects"]],
+                data["overall_average_percentage"],
+                data["graded_assessment_count"],
+            )
+
+        self.db.add(Subject(user_id=self.student.id, name="Legacy", expected_quiz_count=0))
+        self.db.commit()
+        old = self.create_course("Databases", "Fall 2025")
+        new = self.create_course("Compilers", "Spring 2026")
+        for course, marks in ((old, 10), (new, 5)):
+            quiz = next(a for a in course["assessments"] if a["assessment_type"] == "quiz")
+            saved = self.client.patch(
+                f"/api/subjects/{course['id']}/assessments/{quiz['id']}",
+                json={"obtained_marks": marks},
+            )
+            self.assertEqual(saved.status_code, 200, saved.text)
+
+        # Read before completing too, so a stale cached summary would show.
+        self.assertEqual(summary(), (["Compilers", "Databases", "Legacy"], 75.0, 2))
+        self.complete(old["semester_id"])
+        self.assertEqual(summary(), (["Compilers", "Legacy"], 50.0, 1))
+        self.complete(old["semester_id"], completed=False)
+        self.assertEqual(summary(), (["Compilers", "Databases", "Legacy"], 75.0, 2))
+
     def test_reopening_brings_courses_back(self):
         old = self.create_course("Databases", "Fall 2025")
         self.complete(old["semester_id"])
@@ -166,8 +194,6 @@ class SemesterApiTests(unittest.TestCase):
         self.assertIn("completed", response.json()["detail"])
 
     def test_course_without_semester_can_be_assigned_one(self):
-        from app.models import Subject
-
         legacy = Subject(user_id=self.student.id, name="Legacy", expected_quiz_count=0)
         self.db.add(legacy)
         self.db.commit()

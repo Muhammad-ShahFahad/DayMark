@@ -98,18 +98,8 @@ function createSubjectCard(subject) {
 
     const actions = document.createElement("div");
     actions.className = "library-card-actions";
-    const uploadAction = document.createElement("button");
-    uploadAction.type = "button";
-    uploadAction.textContent = "Upload";
-    uploadAction.setAttribute("aria-label", `Upload materials to ${subject.name}`);
-    uploadAction.addEventListener("click", () => {
-        uploadSubject.value = String(subject.id);
-        uploadSection.scrollIntoView({ behavior: "smooth", block: "start" });
-        uploadFiles.click();
-    });
     actions.append(
         createCardLink("View materials", subjectLibraryUrl(subject.id), "primary"),
-        uploadAction,
         createCardLink(
             "Ask AI",
             `assistant.html?subject_id=${encodeURIComponent(subject.id)}&new=1`,

@@ -311,11 +311,11 @@ function render() {
     }
 }
 
-function createField(labelText, control) {
+function createField(labelText, control, controlId = control.id) {
     const field = document.createElement("div");
     field.className = "field";
     const label = document.createElement("label");
-    label.htmlFor = control.id;
+    label.htmlFor = controlId;
     label.textContent = labelText;
     field.append(label, control);
     return field;
@@ -359,11 +359,11 @@ function buildAddForm(config) {
         courseOptions.append(option);
     });
 
-    const due = document.createElement("input");
-    due.id = "add-date";
-    due.type = "date";
-    due.required = true;
-    due.value = toDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
+    const due = uiDatePicker({
+        id: "add-date",
+        label: "Due date",
+        value: toDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7)),
+    });
 
     const priority = createSelect("add-priority", [
         ["normal", "Normal"],
@@ -374,7 +374,7 @@ function buildAddForm(config) {
     const fields = [
         createField("Title", title),
         createField("Course", course),
-        createField("Due date", due),
+        createField("Due date", due.element, "add-date"),
     ];
     let kind = null;
     if (config.kinds.length > 1) {

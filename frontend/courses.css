@@ -151,7 +151,7 @@
 
 .assessment-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 110px 150px minmax(120px, 180px) 110px;
+    grid-template-columns: minmax(0, 1fr) 110px 160px minmax(120px, 180px) 110px;
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-5);

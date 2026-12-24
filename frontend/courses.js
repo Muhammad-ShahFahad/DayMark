@@ -147,19 +147,17 @@ function formatLongDate(value) {
 }
 
 // The date saves as soon as it is picked, so it shows on the calendar
-// without a separate save step. Clearing the field removes the date.
+// without a separate save step. "Clear date" removes it.
 function createDateInput(subject, assessment) {
-    const dateInput = document.createElement("input");
-    dateInput.className = "assessment-date-input";
-    dateInput.type = "date";
-    dateInput.value = assessment.scheduled_date || "";
-    dateInput.title = "Date of this assessment (shown on your calendar)";
-    dateInput.setAttribute("aria-label", `${assessment.title} date`);
+    const dateInput = uiDatePicker({
+        label: `${assessment.title} date`,
+        value: assessment.scheduled_date || "",
+        placeholder: "Set date",
+        clearable: true,
+        onChange: (value) => saveDate(value || null),
+    });
 
-    dateInput.addEventListener("change", async () => {
-        const newDate = dateInput.value || null;
-        if (newDate === (assessment.scheduled_date || null)) return;
-
+    async function saveDate(newDate) {
         dateInput.disabled = true;
         try {
             const response = await apiRequest(
@@ -186,9 +184,9 @@ function createDateInput(subject, assessment) {
         } finally {
             dateInput.disabled = false;
         }
-    });
+    }
 
-    return dateInput;
+    return dateInput.element;
 }
 
 function createSubjectCard(subject, { needsSemester = false } = {}) {

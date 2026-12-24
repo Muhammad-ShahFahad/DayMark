@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.cache import get_cached_json, set_cached_json, user_cache_key
@@ -7,6 +7,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import Subject, SubjectAssessment, User
 from app.schemas import PerformanceSummary, SubjectPerformance
+from app.semesters import completed_semester_ids
 
 router = APIRouter(
     prefix="/api/performance",
@@ -104,13 +105,23 @@ def get_performance_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Current courses only; past semesters keep their marks in Past Semesters."""
     cache_key = user_cache_key("performance", current_user.id)
     cached_summary = get_cached_json(cache_key)
     if cached_summary is not None:
         return PerformanceSummary.model_validate(cached_summary)
 
     subjects = db.scalars(
-        select(Subject).where(Subject.user_id == current_user.id).order_by(Subject.name)
+        select(Subject)
+        .where(
+            Subject.user_id == current_user.id,
+            # Courses without a semester are current too.
+            or_(
+                Subject.semester_id.is_(None),
+                Subject.semester_id.not_in(completed_semester_ids(current_user.id)),
+            ),
+        )
+        .order_by(Subject.name)
     ).all()
 
     subject_ids = [subject.id for subject in subjects]

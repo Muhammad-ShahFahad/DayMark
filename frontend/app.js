@@ -7,6 +7,8 @@ const pageMessage = document.querySelector("#page-message");
 const addDialog = document.querySelector("#add-dialog");
 const addForm = document.querySelector("#add-form");
 const addError = document.querySelector("#add-error");
+const addDate = uiDatePicker({ id: "add-date", label: "Due date" });
+document.querySelector("#add-date-field").append(addDate.element);
 
 const state = {
     user: null,
@@ -483,7 +485,7 @@ function openAddDialog() {
     addError.textContent = "";
     const nextWeek = startOfToday();
     nextWeek.setDate(nextWeek.getDate() + 7);
-    addForm.elements.due_date.value = toDateKey(nextWeek);
+    addDate.value = toDateKey(nextWeek);
     const options = document.querySelector("#add-course-options");
     options.replaceChildren(...state.library.map((subject) => {
         const option = document.createElement("option");
@@ -513,7 +515,7 @@ addForm.addEventListener("submit", async (event) => {
             body: JSON.stringify({
                 title: data.get("title").trim(),
                 course: data.get("course").trim() || null,
-                due_date: data.get("due_date"),
+                due_date: addDate.value,
                 kind: data.get("kind"),
                 priority: data.get("priority"),
             }),
